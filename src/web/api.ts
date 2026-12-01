@@ -21,6 +21,8 @@ import type {
   TriggerMode,
   AppStatus,
   DiagnosticInfo,
+  HyperliquidIndexStatus,
+  HyperliquidLiquidationMap,
 } from '../shared/types';
 
 export interface ValidationIssue {
@@ -232,6 +234,17 @@ export const api = {
     const qs = new URLSearchParams({ instId, timeframe });
     return `/api/candles/stream?${qs.toString()}`;
   },
+  hyperliquidStatus: (coin?: string) =>
+    request<{ index: HyperliquidIndexStatus }>(`/api/hyperliquid/status${coin ? `?coin=${encodeURIComponent(coin)}` : ''}`),
+  hyperliquidLiquidationMap: (coin: string) =>
+    request<{ map: HyperliquidLiquidationMap; index: HyperliquidIndexStatus }>(
+      `/api/hyperliquid/liquidation-map?coin=${encodeURIComponent(coin)}`,
+    ),
+  refreshHyperliquidLiquidationMap: (coin: string) =>
+    request<{ map: HyperliquidLiquidationMap; index: HyperliquidIndexStatus }>('/api/hyperliquid/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ coin }),
+    }),
   settings: () => request<{ settings: PublicSettings }>('/api/settings'),
   saveSettings: (payload: Record<string, unknown>) =>
     request<{ settings: PublicSettings }>('/api/settings', { method: 'PUT', body: JSON.stringify(payload) }),

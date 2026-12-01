@@ -274,6 +274,32 @@ test.describe.serial('Market Sentinel system flow', () => {
     await expect(page.locator('.toast-item')).toContainText('PushPlus 测试消息已受理');
   });
 
+
+  test('renders the Hyperliquid full-index liquidation map from the fixture provider', async ({ page }) => {
+    await page.goto('/liquidations', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: '清算地图' })).toBeVisible();
+    await expect(page.getByTestId('liq-map-chart')).toBeVisible();
+    await expect(page.locator('.liq-stat-grid')).toContainText('多头清算');
+    await expect(page.locator('.liq-status-list')).toContainText('Fixture');
+    const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
+    expect(overflow.sw).toBe(overflow.iw);
+    await page.getByRole('button', { name: '刷新索引' }).click();
+    await expect(page.locator('.toast-item')).toContainText('清算地图已刷新');
+  });
+
+  test.describe('mobile liquidation map', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+
+    test('keeps the six-item navigation and liquidation map usable without page overflow', async ({ page }) => {
+      await page.goto('/liquidations', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByTestId('liq-map-chart')).toBeVisible();
+      await expect(page.getByRole('link', { name: /清算/ })).toBeVisible();
+      const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
+      expect(overflow.sw).toBe(overflow.iw);
+      await expect(page.locator('.liq-stat-grid')).toContainText('当前标记价');
+    });
+  });
+
   test.describe('mobile viewport', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 

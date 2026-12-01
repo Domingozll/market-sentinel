@@ -557,6 +557,59 @@ data: {"now":...}
 
 从 OKX 获取可交易品种，结果缓存 5 分钟；返回 `tickSz` / `lotSz` 等精度字段，专业图表用于 `setSymbol` 价格/数量精度。
 
+## Hyperliquid 清算地图
+
+该组接口不依赖 CoinMarketCap。Hyperliquid 官方 Info API 不能枚举全市场仓位，因此地图由可替换的 `HyperliquidPositionProvider` 提供全量快照；当前仓库内置 fixture Provider 用于 UI/链路验证，真实 Bitquery/节点 Provider 后续接入。
+
+### `GET /api/hyperliquid/status`
+
+```json
+{
+  "index": {
+    "configured": true,
+    "providerId": "fixture",
+    "providerLabel": "Hyperliquid 全量索引 Fixture",
+    "providerKind": "fixture",
+    "coins": ["BTC", "ETH"],
+    "refreshIntervalMs": 60000,
+    "staleAfterMs": 900000,
+    "lastAttemptAt": 1796130000000,
+    "lastSuccessAt": 1796130000000,
+    "lastError": null,
+    "snapshotAsOf": 1796130000000,
+    "snapshotAgeMs": 1200,
+    "stale": false,
+    "nextRefreshAt": 1796130060000
+  }
+}
+```
+
+未配置 Provider 时 `configured=false`，页面应显示接入状态而不是造数据。
+
+### `GET /api/hyperliquid/liquidation-map?coin=BTC`
+
+成功返回 `{ map, index }`。`map` 包含：
+
+- `markPx / asOf / blockNumber`
+- `providerId / providerKind`
+- `positionCount / addressCount`
+- `longNotional / shortNotional`
+- `levelBasis: provider | estimated | mixed`
+- `range`
+- `bands[]`：价格档位、多空名义价值
+- `keyLevels.long / keyLevels.short`
+- `stale / ageMs / warnings`
+
+Provider 提供 `liquidationPrice` 时使用精确值；否则按入场价、杠杆和维持保证金估算，并返回警告。未配置 Provider 返回 503，品种不合法返回 400。
+
+### `POST /api/hyperliquid/refresh`
+
+```json
+{ "coin": "BTC" }
+```
+
+立即请求 Provider 更新快照，返回 `{ map, index }`；失败时保留上一份地图并在 `index.lastError` 中报告。
+
 ## 设置
 
 ### `GET /api/settings`

@@ -101,6 +101,7 @@
 - 可按规则过滤美股非交易日（纽约时间周末 + NYSE/Nasdaq 全休市日）。
 - 行情图指标可配置：BOLL、KDJ、RSI、MACD、成交量、MA 独立开关，参数即时生效并保存在本机浏览器。
 - 专业图表工作台：OKX 全部 24 个 K 线周期（含 UTC 变体）、500 根初始历史、向左分页、SSE 实时最后一根、多 pane、指标名称/参数/当前值图例、画线、规则触发标记、Volume Profile 显隐、PC/移动端全屏。
+- Hyperliquid 清算地图：全量仓位 Provider 框架、价格档位聚合、多空清算带、快照新鲜度与 Demo Fixture 状态；真实全量 Provider 可接 Bitquery/节点，不在页面伪造数据。
 - 响应式移动端布局：底部导航、双列指标卡、可滚动筛选栏、全屏事件抽屉、底部弹层和移动端指标面板。
 - 历史回放：保存后的规则可打开独立回放页，选择 24 个 K 线周期和专业图表工作台，在历史 K 线上标注触发序号，并列出时间、价格、模式与条件快照；支持 7/14/30 天或自定义日期/每日时段，不发送通知。
 - 仓位计算器：从回放信号点或清单打开，按本金、方向、杠杆、止盈止损、手续费和滑点计算单笔与批量复利收益，显示盈亏比和强平估算。
@@ -234,6 +235,23 @@ npm start
 | ![专业图表](docs/screenshots/chart-workspace.png) | ![手机全屏图表](docs/screenshots/chart-fullscreen-mobile.png) |
 
 数据分页、SSE、指标/画线和 Volume Profile 的实现契约见 [实现规范](docs/CHART_WORKSPACE_IMPLEMENTATION_SPEC.md)。
+
+### Hyperliquid 清算地图
+
+访问 `/liquidations`；页面展示 Hyperliquid 全量仓位索引驱动的价格清算带：
+
+- 标记价格、多头/空头清算名义价值、仓位数和账户数。
+- 价格档位地图：多头清算在价格下方、空头清算在上方，柱宽表示该档位的清算名义价值。
+- 关键清算带、仓位快照时间、Provider 类型、刷新间隔、快照年龄和过期提示。
+- 页面区分 `Provider 清算价`、`混合清算价` 和 `模型近似`，不会把估算伪装成交易所精确数据。
+
+当前版本先交付 **Provider 框架 + 页面 + 聚合链路**：
+
+- `HL_INDEX_PROVIDER` 为空：页面显示 Provider 未配置，不生成假数据。
+- `HL_INDEX_PROVIDER=fixture`：加载确定性的 Demo 仓位，只能用于本地 UI 和链路验证；页面会明确显示 `Demo Fixture`。
+- 真实全量 Provider（Bitquery 全量快照或 Hyperliquid 节点/状态索引）通过 `HyperliquidPositionProvider` 接入；Hyperliquid 官方 Info API 只能按地址查询，不能直接枚举全市场。
+
+Provider 返回每个仓位后，服务端优先使用 Provider 提供的 `liquidationPrice`；缺失时按入场价、杠杆和维持保证金做逐仓近似，并对全仓仓位显示警告。快照时间和过期状态始终保留，刷新失败时保留上一份地图并暴露错误。
 
 ## 规则语义
 
@@ -418,6 +436,10 @@ flowchart LR
 | `DISCORD_WEBHOOK_URL` | 空 | 首次启动的可选初始 Discord Webhook |
 | `PUSHPLUS_TOKEN` | 空 | 首次启动的可选 PushPlus Token |
 | `PUSHPLUS_TOPIC` | 空 | 可选 PushPlus 群组编码 |
+| `HL_INDEX_PROVIDER` | 空 | Hyperliquid 全量索引 Provider；空=未配置，`fixture`=本地演示 |
+| `HL_INDEX_COINS` | `BTC,ETH` | 清算地图品种列表 |
+| `HL_INDEX_REFRESH_MS` | `60000` | Provider 刷新间隔（毫秒） |
+| `HL_INDEX_STALE_MS` | `900000` | 仓位快照判定过期阈值（毫秒） |
 | `TZ` | `Asia/Shanghai` | 日志/显示时区 |
 | `LOG_LEVEL` | `info` | Fastify 日志级别 |
 
@@ -501,6 +523,9 @@ PushPlus 使用固定官方端点 `https://www.pushplus.plus/send/`、`txt` 模�
 | GET | `/api/candles/stream` | K 线实时 SSE |
 | POST | `/api/settings/test-discord` | Discord 测试 |
 | POST | `/api/settings/test-pushplus` | PushPlus 测试 |
+| GET | `/api/hyperliquid/status` | Hyperliquid 全量索引状态 |
+| GET | `/api/hyperliquid/liquidation-map` | Hyperliquid 清算地图 |
+| POST | `/api/hyperliquid/refresh` | 手动刷新 Provider 快照 |
 | GET | `/api/diagnostics` | 诊断 |
 | GET | `/api/stream` | SSE 刷新流 |
 
@@ -517,7 +542,7 @@ PushPlus 使用固定官方端点 `https://www.pushplus.plus/send/`、`txt` 模�
 ### 目录
 
 ```text
-src/server/       行情、指标、规则引擎、API、Discord/PushPlus 投递
+src/server/       行情、指标、规则引擎、API、Discord/PushPlus 投递、Hyperliquid 清算索引
 src/web/          React UI
 src/shared/       前后端共享类型、指标公式
 tests/unit/       指标/规则/引擎/试跑/前端工具与组件测试
@@ -552,8 +577,8 @@ npm run chart:perf     # 20k K 线外部盘性能基准
 
 当前版本包含：
 
-- **169** 个单元/集成测试（31 个文件）
-- **17** 个浏览器 E2E 场景（含自定义异步回放、仓位计算、长名称布局、PushPlus、专业图表、PC/移动端全屏和手机 / 平板 / 1024px 断点）
+- **177** 个单元/集成测试（33 个文件）
+- **19** 个浏览器 E2E 场景（含自定义异步回放、仓位计算、长名称布局、PushPlus、专业图表、Hyperliquid 清算地图、PC/移动端全屏和手机 / 平板 / 1024px 断点）
 - 加速 3 天行情回放（864 根 5m K 线）
 - OKX REST/WS 模拟服务、断线重连、Discord / PushPlus 投递与重试、历史回放/版本缓存失效/自定义时段/异步任务、本地增量补齐、负数/小数阈值、美股交易日过滤、仓位数学/复利/强平、图表分页/SSE、Volume Profile、安全静态资源、Docker 验收
 
@@ -622,6 +647,7 @@ services:
 ├── src/
 │   ├── server/
 │   │   ├── alerts/       Discord / PushPlus payload、投递 worker
+│   │   ├── hyperliquid/  Provider 接口、fixture、清算地图聚合与索引服务
 │   │   ├── api/          Fastify 路由
 │   │   ├── market/       OKX REST/WS、行情服务、数据质量
 │   │   ├── rules/        schema、evaluator、engine、summary
@@ -649,6 +675,7 @@ services:
 ## 路线图
 
 - [ ] 价格层级数据 Provider：订单簿深度、OKX 强平、链上清算/热力图
+- [ ] Hyperliquid 全量索引真实 Provider（Bitquery / 节点）
 - [ ] 把总览和试跑迁移到 KLineChart 并移除 ECharts
 - [ ] 多 Webhook / 按规则路由到不同频道
 - [ ] 同时向多个通知渠道发送

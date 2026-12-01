@@ -25,8 +25,8 @@
 | 测试层 | 结果 |
 |---|---|
 | TypeScript 类型检查 | 通过 |
-| 单元 + 集成测试 | **31 个测试文件，169 个测试全部通过**（~2s 测试耗时） |
-| 浏览器 E2E | **17 个场景全部通过**（~29s） |
+| 单元 + 集成测试 | **33 个测试文件，177 个测试全部通过**（~2s 测试耗时） |
+| 浏览器 E2E | **19 个场景全部通过**（~30s） |
 | 构建 | 通过（Vite + esbuild；服务端 244 KB，主前端 1.52 MB / 494 KB gzip；KLineChart 共享懒加载 chunk 265 KB / 70 KB gzip；回放页 chunk 19 KB / 6 KB gzip） |
 | 依赖安全审计 | `npm audit`、`npm audit --omit=dev` 均为 **0 vulnerabilities** |
 | Docker 镜像 | `market-sentinel:1.0.0`，约 266 MB |
@@ -72,6 +72,8 @@ http://127.0.0.1:8787
 | `tests/integration/replay-async.test.ts` | 1 | 异步回放任务持久化、预估耗时、自定义区间完成/保存 |
 | `tests/integration/history.test.ts` | 8 | 本地完整复用、前缀/尾部/内部缺口增量补齐、二次复用、缺口拒绝与覆盖率 |
 | `tests/integration/pushplus.test.ts` | 7 | PushPlus payload、固定端点、成功/429/5xx/业务错误、Token 脱敏、渠道投递全链路 |
+| `tests/unit/hyperliquid-liquidation.test.ts` | 5 | Hyperliquid 强平价优先/估算、价格档位聚合、关键清算带、过期与全仓警告 |
+| `tests/integration/hyperliquid-index.test.ts` | 3 | Provider 状态、fixture 地图、刷新、非法品种、未配置 503 |
 | `tests/integration/api.test.ts` | 9 | 规则 CRUD、预览、设置脱敏、CSRF、事件、Discord 投递、数据接口、试跑 |
 | `tests/integration/api-extra.test.ts` | 5 | 设置测试端点、永久失败手动重试、事件快照不可变、过滤与 404 |
 | `tests/integration/discord.test.ts` | 12 | Embed 内容、mentions 禁用、429/5xx/4xx、超时、敏感信息脱敏、outbox 重试/上限 |
@@ -254,23 +256,23 @@ E2E 同时检查浏览器 console error 与 page error，最终为 0。
 
 ## 7. 已知限制 / 未覆盖项
 
-1. **没有向真实 Discord 频道或微信 PushPlus 发送消息**：测试使用受控 HTTP transport 验证完整 outbox 与通知交互，避免使用/泄露真实凭据。用户需要在 UI 中配置自己的 Webhook / PushPlus Token 并点击“发送测试消息”。
-2. **专业图表 v1.0 未接真实订单簿 / OKX 强平 / 链上清算**：原因和数据口径见 README 与设计文档，避免把 OKX 强平或第三方估算热力图误标为“链上清算”。
-3. **没有进行 24 小时壁钟连续运行**：进行了 864 根 5m K 线（3 天）的加速回放、WebSocket 断线重连测试和真实容器短时运行；长时间网络/系统休眠行为仍需在真实使用中观察。
-4. 盘中模式使用未收盘 K 线，历史盘中路径无法还原；试跑与历史回放按收盘口径计算。
-5. 历史回放本身不是盈亏回测；仓位计算器是基于 OHLC 路径的模拟，不评估策略长期有效性。单次最多保存 500 条触发快照。
-6. 预设窗口的本地历史只拒绝内部缺口；自定义时段要求完整区间（仅允许当前最后一根延迟）。历史回放记录默认保存在本机 SQLite，暂不自动清理。
-7. 同一时间只使用一个通知渠道（Discord 或 PushPlus）；不自动下单；不支持序列条件（A 后 N 根内 B）。
-8. 美股过滤器不预测未来临时休市，只覆盖已记录的历史临时休市；早收盘日不视为非交易日。
-9. 美股过滤器只影响新信号生成，不撤回已经创建的事件或已经进入投递队列的消息。
-10. 容器在 Docker Desktop/macOS 上验证；Linux 上 bind mount 所有者可能被 entrypoint 改为 UID 1000，需部署者知悉。
-11. 前端仍保留 ECharts 供总览/试跑使用，同时新增 KLineChart 懒加载 chunk；Vite 对旧主包有 chunk size 警告，不影响功能。
-12. KLineChart 自定义 Volume Profile 使用可见范围与价格桶近似，不是订单簿逐笔数据。
-13. 自定义回放 ETA 是保守估算，不是实际进度；实际耗时受本地缓存命中量、网络和重试影响。
-14. 仓位计算基于 OHLC 路径模拟，无法还原同一根 K 线内部的真实成交顺序；采用止损优先、跳空按开盘价、强平忽略维持保证金/资金费率等保守口径，未计资金费率和手续费等级差异。
-15. 批量复利保持单仓位；下一选中信号提前出现时会按下一信号价格强制平仓，未到止盈/止损的浮动盈亏按该价格结算，不是多仓位组合回测。
-16. 未做专业渗透测试；已做的安全测试、依赖审计和默认 loopback 约束见上。
-
+- **没有接入真实 Hyperliquid 全量索引 Provider**：当前只验证了 Provider 接口、fixture 数据和地图 UI；Bitquery/节点 Provider 尚未接入，因此不能把 fixture 当作真实仓位数据。
+- **没有向真实 Discord 频道或微信 PushPlus 发送消息**：测试使用受控 HTTP transport 验证完整 outbox 与通知交互，避免使用/泄露真实凭据。用户需要在 UI 中配置自己的 Webhook / PushPlus Token 并点击“发送测试消息”。
+- **专业图表 v1.0 未接真实订单簿 / OKX 强平 / 链上清算**：原因和数据口径见 README 与设计文档，避免把 OKX 强平或第三方估算热力图误标为“链上清算”。
+- **没有进行 24 小时壁钟连续运行**：进行了 864 根 5m K 线（3 天）的加速回放、WebSocket 断线重连测试和真实容器短时运行；长时间网络/系统休眠行为仍需在真实使用中观察。
+- 盘中模式使用未收盘 K 线，历史盘中路径无法还原；试跑与历史回放按收盘口径计算。
+- 历史回放本身不是盈亏回测；仓位计算器是基于 OHLC 路径的模拟，不评估策略长期有效性。单次最多保存 500 条触发快照。
+- 预设窗口的本地历史只拒绝内部缺口；自定义时段要求完整区间（仅允许当前最后一根延迟）。历史回放记录默认保存在本机 SQLite，暂不自动清理。
+- 同一时间只使用一个通知渠道（Discord 或 PushPlus）；不自动下单；不支持序列条件（A 后 N 根内 B）。
+- 美股过滤器不预测未来临时休市，只覆盖已记录的历史临时休市；早收盘日不视为非交易日。
+- 美股过滤器只影响新信号生成，不撤回已经创建的事件或已经进入投递队列的消息。
+- 容器在 Docker Desktop/macOS 上验证；Linux 上 bind mount 所有者可能被 entrypoint 改为 UID 1000，需部署者知悉。
+- 前端仍保留 ECharts 供总览/试跑使用，同时新增 KLineChart 懒加载 chunk；Vite 对旧主包有 chunk size 警告，不影响功能。
+- KLineChart 自定义 Volume Profile 使用可见范围与价格桶近似，不是订单簿逐笔数据。
+- 自定义回放 ETA 是保守估算，不是实际进度；实际耗时受本地缓存命中量、网络和重试影响。
+- 仓位计算基于 OHLC 路径模拟，无法还原同一根 K 线内部的真实成交顺序；采用止损优先、跳空按开盘价、强平忽略维持保证金/资金费率等保守口径，未计资金费率和手续费等级差异。
+- 批量复利保持单仓位；下一选中信号在当前持仓退出前出现时直接跳过并记录 overlap，不强制平仓、不延后补开；不是多仓位组合回测。
+- 未做专业渗透测试；已做的安全测试、依赖审计和默认 loopback 约束见上。
 ## 8. 复现命令
 
 ```bash

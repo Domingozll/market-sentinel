@@ -5,6 +5,7 @@ import {
   CandlestickChart,
   ChevronRight,
   CircleDot,
+  Flame,
   LayoutDashboard,
   Settings,
   SlidersHorizontal,
@@ -21,10 +22,12 @@ import { EventsPage } from './pages/EventsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 const ChartPage = lazy(() => import('./pages/ChartPage').then((module) => ({ default: module.ChartPage })));
+const LiquidationsPage = lazy(() => import('./pages/LiquidationsPage').then((module) => ({ default: module.LiquidationsPage })));
 
 const navItems = [
   { to: '/', label: '总览', icon: LayoutDashboard, end: true },
   { to: '/chart', label: '图表', icon: CandlestickChart },
+  { to: '/liquidations', label: '清算', icon: Flame },
   { to: '/rules', label: '规则', icon: SlidersHorizontal },
   { to: '/events', label: '事件', icon: Bell },
   { to: '/settings', label: '设置', icon: Settings },
@@ -37,6 +40,7 @@ function pageTitle(pathname: string): string {
   if (/^\/rules\/[^/]+\/edit$/.test(pathname)) return '编辑规则';
   if (/^\/rules\/[^/]+\/replay$/.test(pathname)) return '历史回放';
   if (pathname === '/chart') return '专业图表';
+  if (pathname === '/liquidations') return '清算地图';
   if (pathname === '/events') return '事件';
   if (pathname === '/settings') return '设置';
   return '行情哨兵';
@@ -157,6 +161,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/chart" element={<Suspense fallback={<div className="loading-block">正在加载专业图表…</div>}><ChartPage /></Suspense>} />
+            <Route path="/liquidations" element={<Suspense fallback={<div className="loading-block">正在加载清算地图…</div>}><LiquidationsPage /></Suspense>} />
             <Route path="/rules" element={<RulesPage />} />
             <Route path="/rules/new" element={<RuleEditorPage />} />
             <Route path="/rules/:id/edit" element={<RuleEditorPage />} />

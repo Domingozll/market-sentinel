@@ -6,6 +6,7 @@ import { FakeMarket, makeCandles } from '../helpers/fake-market';
 import type { Candle } from '../../src/shared/types';
 import type { DiscordTransport } from '../../src/server/alerts/discord';
 import type { PushplusTransport } from '../../src/server/alerts/pushplus';
+import { FixtureHyperliquidProvider } from '../../src/server/hyperliquid/provider';
 
 const symbol = 'BTC-USDT-SWAP';
 const timeframe = '5m' as const;
@@ -56,6 +57,7 @@ const runtime = await createRuntime({
   market,
   discordTransport: transport,
   pushplusTransport,
+  hyperliquidIndexProvider: new FixtureHyperliquidProvider(['BTC', 'ETH']),
   serveStatic: true,
   logger: false,
   engineTiming: { settleMs: 80, tickThrottleMs: 80, baselineDelayMs: 80 },

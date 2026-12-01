@@ -165,6 +165,13 @@
   /* Settings */
   .settings-columns{grid-template-columns:1fr;gap:12px}
   .channel-grid{grid-template-columns:1fr}
+  .liq-stat-grid{grid-template-columns:1fr 1fr}
+  .liq-bottom-grid{grid-template-columns:1fr}
+  .liq-chart-body{padding:11px}
+  .liq-map-svg{min-width:680px;min-height:360px}
+  .liq-coin-select{height:29px}
+  .liq-setup{padding:15px}
+  .liq-env-list{grid-template-columns:1fr;gap:4px}
   .settings-stack{gap:12px}
   .settings-block-head{padding:13px 13px 11px;flex-wrap:wrap;gap:8px}
   .settings-block-body{padding:12px 13px 14px}

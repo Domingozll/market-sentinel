@@ -609,6 +609,91 @@ export interface PositionCalculationResponse {
   cached: boolean;
 }
 
+
+export type HyperliquidIndexKind = 'unconfigured' | 'fixture' | 'bitquery' | 'node';
+export type HyperliquidLevelBasis = 'provider' | 'estimated' | 'mixed';
+
+export interface HyperliquidIndexedPosition {
+  address: string;
+  side: 'long' | 'short';
+  size: number;
+  entryPrice: number;
+  leverage: number;
+  isCross: boolean;
+  marginUsed: number;
+  maintenanceMargin: number;
+  markPrice: number;
+  positionValue: number;
+  /** Exact liquidation price when the provider supplies it; otherwise null and we estimate. */
+  liquidationPrice: number | null;
+}
+
+export interface HyperliquidPositionSnapshot {
+  coin: string;
+  markPx: number;
+  asOf: number;
+  blockNumber: number | null;
+  providerId: string;
+  providerLabel: string;
+  providerKind: HyperliquidIndexKind;
+  fetchedAt: number;
+  positions: HyperliquidIndexedPosition[];
+}
+
+export interface HyperliquidLiquidationBand {
+  price: number;
+  longNotional: number;
+  shortNotional: number;
+  totalNotional: number;
+}
+
+export interface HyperliquidKeyLevel {
+  side: 'long' | 'short';
+  price: number;
+  distancePct: number;
+  notionalUsd: number;
+}
+
+export interface HyperliquidLiquidationMap {
+  coin: string;
+  markPx: number;
+  asOf: number;
+  fetchedAt: number;
+  blockNumber: number | null;
+  providerId: string;
+  providerLabel: string;
+  providerKind: HyperliquidIndexKind;
+  positionCount: number;
+  addressCount: number;
+  longNotional: number;
+  shortNotional: number;
+  levelBasis: HyperliquidLevelBasis;
+  bandPct: number;
+  range: { min: number; max: number };
+  bands: HyperliquidLiquidationBand[];
+  keyLevels: { long: HyperliquidKeyLevel[]; short: HyperliquidKeyLevel[] };
+  stale: boolean;
+  ageMs: number;
+  warnings: string[];
+}
+
+export interface HyperliquidIndexStatus {
+  configured: boolean;
+  providerId: string;
+  providerLabel: string;
+  providerKind: HyperliquidIndexKind;
+  coins: string[];
+  refreshIntervalMs: number;
+  staleAfterMs: number;
+  lastAttemptAt: number | null;
+  lastSuccessAt: number | null;
+  lastError: string | null;
+  snapshotAsOf: number | null;
+  snapshotAgeMs: number | null;
+  stale: boolean;
+  nextRefreshAt: number | null;
+}
+
 export const AGGREGATE_STATUS_LABEL: Record<AggregateRuleStatus, string> = {
   paused: '已暂停',
   warming: '预热中',

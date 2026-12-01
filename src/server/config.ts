@@ -12,6 +12,10 @@ export interface AppConfig {
   pushplusToken: string;
   pushplusTopic: string;
   notificationChannel: string;
+  hyperliquidIndexProvider: string;
+  hyperliquidIndexCoins: string[];
+  hyperliquidIndexRefreshMs: number;
+  hyperliquidIndexStaleMs: number;
   logLevel: string;
   timezone: string;
   version: string;
@@ -49,6 +53,13 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     pushplusToken: env('PUSHPLUS_TOKEN'),
     pushplusTopic: env('PUSHPLUS_TOPIC'),
     notificationChannel: env('NOTIFICATION_CHANNEL', 'discord'),
+    hyperliquidIndexProvider: env('HL_INDEX_PROVIDER', ''),
+    hyperliquidIndexCoins: (() => {
+      const coins = env('HL_INDEX_COINS', 'BTC,ETH').split(',').map((coin) => coin.trim().toUpperCase()).filter(Boolean);
+      return coins.length ? coins : ['BTC', 'ETH'];
+    })(),
+    hyperliquidIndexRefreshMs: Number(env('HL_INDEX_REFRESH_MS', '60000')),
+    hyperliquidIndexStaleMs: Number(env('HL_INDEX_STALE_MS', '900000')),
     logLevel: env('LOG_LEVEL', 'info'),
     timezone: env('TZ', 'Asia/Shanghai'),
     version: env('APP_VERSION', '1.0.0'),

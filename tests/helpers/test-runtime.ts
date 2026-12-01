@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createRuntime, type Runtime } from '../../src/server/app';
 import type { DiscordTransport } from '../../src/server/alerts/discord';
 import type { PushplusTransport } from '../../src/server/alerts/pushplus';
+import type { HyperliquidPositionProvider } from '../../src/server/hyperliquid/provider';
 import { FakeMarket } from './fake-market';
 
 export interface TestRuntime {
@@ -16,6 +17,7 @@ export async function buildTestRuntime(options: {
   market?: FakeMarket;
   transport?: DiscordTransport;
   pushplusTransport?: PushplusTransport;
+  hyperliquidIndexProvider?: HyperliquidPositionProvider;
   engineTiming?: { settleMs?: number; tickThrottleMs?: number; baselineDelayMs?: number };
   serveStatic?: boolean;
   webDist?: string;
@@ -27,6 +29,7 @@ export async function buildTestRuntime(options: {
     market,
     discordTransport: options.transport,
     pushplusTransport: options.pushplusTransport,
+    hyperliquidIndexProvider: options.hyperliquidIndexProvider,
     allowNonOfficialDiscord: true,
     serveStatic: options.serveStatic ?? false,
     logger: false,
