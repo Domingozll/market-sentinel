@@ -261,7 +261,7 @@ API Key 只由服务端读取，不会回传浏览器。没有配置 Key 时页�
 
 ### CMC 清算地图
 
-`/liquidations` 页面在 HyperTracker 区域下方增加独立的 **CMC 清算地图** 模块：
+`/liquidations` 页面把独立的 **CMC 清算地图** 作为第一个主图，HyperTracker 估算热力图和 OI/成交量作为下方补充：
 
 - 数据来自 CoinMarketCap 的 Hyperliquid Exact 清算地图接口，包含真实仓位清算价、杠杆、方向、累计值和关键位。
 - 只在点击“刷新 CMC”时由服务端拉取；页面加载只读取本机 SQLite 缓存，不自动请求。

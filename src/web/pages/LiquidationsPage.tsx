@@ -115,7 +115,7 @@ export function LiquidationsPage() {
       <PageHeader
         eyebrow={<><span className="blue-dot" /> HyperTracker · Hyperliquid liquidation & OI</>}
         title="清算地图"
-        subtitle="每个图表独立刷新；服务端会先检查 HyperTracker 云端状态，未更新时直接复用缓存，不重复调用数据接口。"
+        subtitle="CMC Exact 清算地图为主图，下方保留 HyperTracker 估算热力图与 OI/成交量；每个图表独立刷新并使用本地缓存。"
         actions={
           <label className="ht-coin-select">
             <Database size={13} />
@@ -154,6 +154,8 @@ export function LiquidationsPage() {
           </div>
         </section>
       ) : null}
+
+      <CmcLiquidationModule coin={coin} />
 
       {configured && !snapshot && !loading ? (
         <section className="panel ht-empty">
@@ -288,8 +290,6 @@ export function LiquidationsPage() {
               )}
             </div>
           </section>
-
-          <CmcLiquidationModule coin={coin} />
 
           <section className="panel ht-meta">
             <div className="panel-head">
