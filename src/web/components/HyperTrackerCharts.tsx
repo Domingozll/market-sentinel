@@ -34,6 +34,18 @@ function compactAxis(value: number) {
   return formatCompact(value);
 }
 
+function dayKey(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function volumeForTime(volume: HyperTrackerVolumeHistory, time: number): number | null {
+  const key = dayKey(time);
+  const exact = volume.points.find((point) => dayKey(point.time) === key);
+  if (exact) return exact.volumeQuote;
+  const previous = [...volume.points].reverse().find((point) => point.time <= time);
+  return previous?.volumeQuote ?? null;
+}
+
 function nearestBinIndex(heatmap: HyperTrackerHeatmap): number {
   const bins = heatmap.bins;
   const containing = bins.findIndex((bin) => bin.priceBinStart <= heatmap.markPx && bin.priceBinEnd >= heatmap.markPx);
@@ -70,10 +82,10 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
       running += shortBars[index];
       shortCumulative[index] = running;
     }
-    const visibleStart = bins.findIndex((bin) => bin.priceBinEnd >= heatmap.markPx * 0.55);
-    const visibleEnd = bins.findLastIndex((bin) => bin.priceBinStart <= heatmap.markPx * 1.45);
-    const xStart = visibleStart >= 0 ? (visibleStart / Math.max(bins.length, 1)) * 100 : 0;
-    const xEnd = visibleEnd >= 0 ? ((visibleEnd + 1) / Math.max(bins.length, 1)) * 100 : 100;
+    // Start with the complete price range. The user can zoom/pan explicitly;
+    // never open the chart already cropped to a local slice.
+    const xStart = 0;
+    const xEnd = 100;
     return {
       backgroundColor: 'transparent',
       animation: false,
@@ -81,7 +93,10 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
       grid: grid(68, 68, 62, 26),
       legend: {
         top: 0,
-        right: 4,
+        left: 8,
+        right: 76,
+        type: 'scroll',
+        itemGap: 8,
         textStyle: { color: AXIS_COLOR, fontSize: 9 },
         itemWidth: 10,
         itemHeight: 6,
@@ -110,7 +125,7 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
       xAxis: {
         type: 'category',
         data: categories,
-        axisLabel: { color: AXIS_COLOR, fontSize: 8, interval: 'auto' },
+        axisLabel: { color: AXIS_COLOR, fontSize: 8, interval: 'auto', hideOverlap: true },
         axisTick: { show: false },
         axisLine: { lineStyle: { color: '#25404a' } },
       },
@@ -134,7 +149,7 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
         },
       ],
       dataZoom: [
-        { type: 'inside', xAxisIndex: 0, filterMode: 'filter', start: xStart, end: xEnd },
+        { type: 'inside', xAxisIndex: 0, filterMode: 'none', start: xStart, end: xEnd },
         {
           type: 'slider',
           xAxisIndex: 0,
@@ -231,7 +246,10 @@ export function OiHistoryChart({
       grid: grid(64, 68, 56, 26),
       legend: {
         top: 0,
-        right: 4,
+        left: 8,
+        right: 76,
+        type: 'scroll',
+        itemGap: 8,
         textStyle: { color: AXIS_COLOR, fontSize: 9 },
         itemWidth: 10,
         itemHeight: 6,
@@ -244,23 +262,26 @@ export function OiHistoryChart({
         textStyle: { color: '#cfe0e8', fontSize: 10 },
         formatter: (params: unknown) => {
           const list = Array.isArray(params) ? params : [params];
+          const oiParam = list.find((item) => (item as { seriesName?: string }).seriesName === '总 OI') as
+            { value?: [number, number]; dataIndex?: number } | undefined;
           const first = list[0] as { dataIndex?: number } | undefined;
-          const point = first?.dataIndex !== undefined ? points[first.dataIndex] : null;
+          const point = oiParam?.value
+            ? points.find((item) => item.time === oiParam.value?.[0]) ?? null
+            : first?.dataIndex !== undefined ? points[first.dataIndex] ?? null : null;
           if (!point) return '';
-          const volumeParam = list.find((item) => (item as { seriesName?: string }).seriesName === '日交易量') as { value?: [number, number] } | undefined;
-          const volumeValue = volumeParam?.value?.[1];
+          const volumeValue = volumeForTime(volume, point.time);
           return [
             `<b>${formatDateTime(point.time)}</b>`,
             `总 OI：${formatCompact(point.totalPositionValue)} USD`,
             `多头 OI：${formatCompact(point.totalPositionValueLong)} USD`,
             `仓位数量：${point.positionCount}`,
-            volumeValue === undefined ? '' : `日交易量：${formatCompact(volumeValue)} USD`,
+            volumeValue === null ? '' : `日交易量：${formatCompact(volumeValue)} USD`,
           ].filter(Boolean).join('<br/>');
         },
       },
       xAxis: {
         type: 'time',
-        axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: (value: number) => formatDateTime(value, false) },
+        axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: (value: number) => formatDateTime(value, false), hideOverlap: true },
         splitLine: { lineStyle: { color: GRID_LINE } },
         axisLine: { show: false },
       },

@@ -6,6 +6,7 @@ import {
   Info,
   Loader2,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
 } from 'lucide-react';
 import type {
@@ -40,6 +41,7 @@ export function LiquidationsPage() {
     oi: false,
   });
   const [lastSection, setLastSection] = useState<HyperTrackerRefreshSection>('heatmap');
+  const [heatmapResetKey, setHeatmapResetKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const loadCached = useCallback(async (targetCoin: string) => {
@@ -213,6 +215,16 @@ export function LiquidationsPage() {
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
+                  onClick={() => setHeatmapResetKey((key) => key + 1)}
+                  disabled={!hasHeatmap}
+                  data-testid="reset-heatmap-zoom"
+                >
+                  <RotateCcw size={12} />
+                  重置缩放
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
                   onClick={() => void refreshSection('heatmap')}
                   disabled={!configured || busy}
                   data-testid="refresh-heatmap"
@@ -225,7 +237,7 @@ export function LiquidationsPage() {
             <div className="ht-chart-body">
               {hasHeatmap && heatmap ? (
                 <>
-                  <LiquidationHeatmapChart heatmap={heatmap} />
+                  <LiquidationHeatmapChart key={heatmapResetKey} heatmap={heatmap} />
                   <div className="ht-chart-note">
                     <Info size={12} />
                     纵向柱表示每个价格桶的估算清算量；多空累计面积以当前标记价为界向两侧累计。
