@@ -145,7 +145,15 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
         },
       ],
       dataZoom: [
-        { type: 'inside', xAxisIndex: 0, filterMode: 'none', start: xStart, end: xEnd },
+        {
+          type: 'inside',
+          xAxisIndex: 0,
+          filterMode: 'none',
+          start: xStart,
+          end: xEnd,
+          moveOnMouseMove: true,
+          zoomOnMouseWheel: true,
+        },
         {
           type: 'slider',
           xAxisIndex: 0,
@@ -159,7 +167,6 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
           handleStyle: { color: '#31d7c2' },
           textStyle: { color: AXIS_COLOR, fontSize: 8 },
         },
-        { type: 'inside', yAxisIndex: [0, 1] },
       ],
       series: [
         {
