@@ -132,17 +132,13 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
       yAxis: [
         {
           type: 'value',
-          name: '分桶',
-          nameTextStyle: { color: AXIS_COLOR, fontSize: 8 },
           axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: compactAxis },
           splitLine: { lineStyle: { color: GRID_LINE } },
           axisLine: { show: false },
         },
         {
           type: 'value',
-          name: '累计',
           position: 'right',
-          nameTextStyle: { color: AXIS_COLOR, fontSize: 8 },
           axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: compactAxis },
           splitLine: { show: false },
           axisLine: { show: false },
@@ -288,17 +284,13 @@ export function OiHistoryChart({
       yAxis: [
         {
           type: 'value',
-          name: 'OI',
-          nameTextStyle: { color: AXIS_COLOR, fontSize: 8 },
           axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: compactAxis },
           splitLine: { lineStyle: { color: GRID_LINE } },
           axisLine: { show: false },
         },
         {
           type: 'value',
-          name: '日交易量',
           position: 'right',
-          nameTextStyle: { color: AXIS_COLOR, fontSize: 8 },
           axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: compactAxis },
           splitLine: { show: false },
           axisLine: { show: false },
