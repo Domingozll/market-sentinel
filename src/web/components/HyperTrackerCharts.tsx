@@ -100,7 +100,7 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
       yAxis: {
         type: 'category',
         data: categories,
-        inverse: true,
+        inverse: false,
         axisLabel: { color: AXIS_COLOR, fontSize: 8, interval: 'auto' },
         axisTick: { show: false },
         axisLine: { show: false },
@@ -170,7 +170,7 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
 
 export function OiOverviewChart({ overview }: { overview: HyperTrackerOiSnapshot }) {
   const option = useMemo<echarts.EChartsOption>(() => {
-    const coins = overview.coins.slice(0, 30).reverse();
+    const coins = overview.coins.slice(0, 30);
     const labels = coins.map((coin) => coin.coin);
     const values = coins.map((coin) => coin.totalValue);
     return {
@@ -200,12 +200,14 @@ export function OiOverviewChart({ overview }: { overview: HyperTrackerOiSnapshot
       yAxis: {
         type: 'category',
         data: labels,
+        inverse: true,
         axisLabel: { color: AXIS_COLOR, fontSize: 9 },
         axisTick: { show: false },
         axisLine: { show: false },
       },
       dataZoom: [
-        { type: 'inside', xAxisIndex: 0, yAxisIndex: 0 },
+        { type: 'inside', xAxisIndex: 0, start: 0, end: 100 },
+        { type: 'inside', yAxisIndex: 0, filterMode: 'filter', start: 0, end: 100 },
         {
           type: 'slider',
           xAxisIndex: 0,
@@ -217,7 +219,6 @@ export function OiOverviewChart({ overview }: { overview: HyperTrackerOiSnapshot
           handleStyle: { color: '#31d7c2' },
           textStyle: { color: AXIS_COLOR, fontSize: 8 },
         },
-        { type: 'inside', yAxisIndex: 0, filterMode: 'filter' },
       ],
       series: [{
         type: 'bar',
@@ -270,7 +271,7 @@ export function OiHistoryChart({ history }: { history: HyperTrackerOiHistory }) 
         axisLine: { show: false },
       },
       dataZoom: [
-        { type: 'inside', xAxisIndex: 0, filterMode: 'none' },
+        { type: 'inside', xAxisIndex: 0, filterMode: 'none', start: 0, end: 100 },
         {
           type: 'slider',
           xAxisIndex: 0,

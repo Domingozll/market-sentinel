@@ -18,7 +18,7 @@
 | 浏览器 | Google Chrome 156.0.8078.80 |
 | 测试框架 | Vitest 5.1.0 + Playwright 1.65 |
 | 行情源 | OKX 公共 REST + WebSocket（真实网络） |
-| HyperTracker | mock transport（未使用真实 API Key） |
+| HyperTracker | 自动化使用 mock transport；本机使用真实 Key 手动联调 1 次 |
 | Discord / PushPlus | 模拟 HTTP 传输（不向真实频道发送，不使用真实 Token） |
 
 ## 2. 结果总览
@@ -256,7 +256,7 @@ E2E 同时检查浏览器 console error 与 page error，最终为 0。
 
 ## 7. 已知限制 / 未覆盖项
 
-- **HyperTracker 真实上游返回未在自动化测试中验证**：测试使用受控 HTTP transport 和生产字段归一化逻辑；需要在配置 `HYPERTRACKER_API_KEY` 后手动刷新一次，确认账户套餐、token 消耗和实际字段。HyperTracker 数据是约 25–30 分钟更新的估算热力图，不是实时精确仓位。
+- **HyperTracker 自动化测试使用 mock transport**：CI 不消耗真实额度；本机已用生产 Key 手动刷新一次，成功获得 333 个价格桶、364 个 OI 市场和 1,585 个 30 天历史点。真实套餐的 token 余量、后续字段变更仍需持续关注。HyperTracker 数据是约 25–30 分钟更新的估算热力图，不是实时精确仓位。
 - **没有向真实 Discord 频道或微信 PushPlus 发送消息**：测试使用受控 HTTP transport 验证完整 outbox 与通知交互，避免使用/泄露真实凭据。用户需要在 UI 中配置自己的 Webhook / PushPlus Token 并点击“发送测试消息”。
 - **专业图表 v1.0 未接真实订单簿 / OKX 强平 / 链上清算**：原因和数据口径见 README 与设计文档，避免把 OKX 强平或第三方估算热力图误标为“链上清算”。
 - **没有进行 24 小时壁钟连续运行**：进行了 864 根 5m K 线（3 天）的加速回放、WebSocket 断线重连测试和真实容器短时运行；长时间网络/系统休眠行为仍需在真实使用中观察。
