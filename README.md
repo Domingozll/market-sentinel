@@ -102,6 +102,7 @@
 - 行情图指标可配置：BOLL、KDJ、RSI、MACD、成交量、MA 独立开关，参数即时生效并保存在本机浏览器。
 - 专业图表工作台：OKX 全部 24 个 K 线周期（含 UTC 变体）、500 根初始历史、向左分页、SSE 实时最后一根、多 pane、指标名称/参数/当前值图例、画线、规则触发标记、Volume Profile 显隐、PC/移动端全屏。
 - HyperTracker 清算地图：直接接入 HyperTracker 清算热力图，纵向分桶柱叠加多空累计面积，OI 历史叠加 Hyperliquid 日交易量柱；每个图表独立刷新并缓存本机，支持缩放/拖动和移动端。
+- CMC 清算地图：独立的 Hyperliquid Exact 清算地图模块，手动拉取 CMC 数据，按杠杆区间分色柱、累计多空面积、关键清算位和上下方清算量。
 - 响应式移动端布局：底部导航、双列指标卡、可滚动筛选栏、全屏事件抽屉、底部弹层和移动端指标面板。
 - 历史回放：保存后的规则可打开独立回放页，选择 24 个 K 线周期和专业图表工作台，在历史 K 线上标注触发序号，并列出时间、价格、模式与条件快照；支持 7/14/30 天或自定义日期/每日时段，不发送通知。
 - 仓位计算器：从回放信号点或清单打开，按本金、方向、杠杆、止盈止损、手续费和滑点计算单笔与批量复利收益，显示盈亏比和强平估算。
@@ -257,6 +258,21 @@ HYPERTRACKER_COINS=BTC,ETH
 ```
 
 API Key 只由服务端读取，不会回传浏览器。没有配置 Key 时页面显示接入说明，不生成假数据。每个图表独立刷新，尽量减少 HyperTracker API 调用；免费额度、价格桶粒度和字段以 HyperTracker 文档为准。
+
+### CMC 清算地图
+
+`/liquidations` 页面在 HyperTracker 区域下方增加独立的 **CMC 清算地图** 模块：
+
+- 数据来自 CoinMarketCap 的 Hyperliquid Exact 清算地图接口，包含真实仓位清算价、杠杆、方向、累计值和关键位。
+- 只在点击“刷新 CMC”时由服务端拉取；页面加载只读取本机 SQLite 缓存，不自动请求。
+- 当前支持 BTC、ETH；通过页面顶部品种选择器切换。
+- 图表按 CMC 风格显示：
+  - 按 1x–4x、5x–9x、10x–24x、25x–49x 杠杆区间分色的价格柱。
+  - 多头/空头累计清算面积。
+  - 当前价虚线、关键清算位、最大磁吸区、上下方清算量。
+- 交互支持滚轮/触控缩放、左右拖动、图例开关和滑块；不会上下拖动。
+
+CMC 的 Exact 模式与 HyperTracker 估算热力图不是同一数据口径：CMC 是链上逐仓位的真实清算价，HyperTracker 是估算价格桶。两个模块同时保留，便于对照，也不把两者数值混在一起。
 
 ## 规则语义
 
@@ -530,6 +546,9 @@ PushPlus 使用固定官方端点 `https://www.pushplus.plus/send/`、`txt` 模�
 | GET | `/api/hypertracker/status` | HyperTracker 配置与缓存状态 |
 | GET | `/api/hypertracker/snapshot` | 读取本机缓存快照（不请求外部） |
 | POST | `/api/hypertracker/refresh` | 按 `section=heatmap/oi` 刷新单个图表 |
+| GET | `/api/cmc-liquidation/status` | CMC 清算地图支持状态 |
+| GET | `/api/cmc-liquidation/snapshot` | 读取本机 CMC 快照（不请求外部） |
+| POST | `/api/cmc-liquidation/refresh` | 手动拉取 CMC 清算地图 |
 | GET | `/api/diagnostics` | 诊断 |
 | GET | `/api/stream` | SSE 刷新流 |
 
@@ -546,7 +565,7 @@ PushPlus 使用固定官方端点 `https://www.pushplus.plus/send/`、`txt` 模�
 ### 目录
 
 ```text
-src/server/       行情、指标、规则引擎、API、Discord/PushPlus 投递、HyperTracker 清算/OI
+src/server/       行情、指标、规则引擎、API、Discord/PushPlus 投递、HyperTracker 清算/OI、CMC 清算地图
 src/web/          React UI
 src/shared/       前后端共享类型、指标公式
 tests/unit/       指标/规则/引擎/试跑/前端工具与组件测试
@@ -581,7 +600,7 @@ npm run chart:perf     # 20k K 线外部盘性能基准
 
 当前版本包含：
 
-- **173** 个单元/集成测试（32 个文件）
+- **175** 个单元/集成测试（33 个文件）
 - **19** 个浏览器 E2E 场景（含自定义异步回放、仓位计算、长名称布局、PushPlus、专业图表、HyperTracker 清算/OI/成交量、PC/移动端全屏和手机 / 平板 / 1024px 断点）
 - 加速 3 天行情回放（864 根 5m K 线）
 - OKX REST/WS 模拟服务、断线重连、Discord / PushPlus 投递与重试、历史回放/版本缓存失效/自定义时段/异步任务、本地增量补齐、负数/小数阈值、美股交易日过滤、仓位数学/复利/强平、图表分页/SSE、Volume Profile、安全静态资源、Docker 验收
@@ -652,6 +671,7 @@ services:
 │   ├── server/
 │   │   ├── alerts/       Discord / PushPlus payload、投递 worker
 │   │   ├── hypertracker/ HyperTracker REST 客户端、手动刷新与快照服务
+│   │   ├── cmc-liquidation/ CMC 清算地图代理、缓存与刷新服务
 │   │   ├── api/          Fastify 路由
 │   │   ├── market/       OKX REST/WS、行情服务、数据质量
 │   │   ├── rules/        schema、evaluator、engine、summary

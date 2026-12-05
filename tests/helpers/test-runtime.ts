@@ -5,6 +5,7 @@ import { createRuntime, type Runtime } from '../../src/server/app';
 import type { DiscordTransport } from '../../src/server/alerts/discord';
 import type { PushplusTransport } from '../../src/server/alerts/pushplus';
 import type { HyperTrackerTransport } from '../../src/server/hypertracker/client';
+import type { CmcLiquidationTransport } from '../../src/server/cmc-liquidation/client';
 import { FakeMarket } from './fake-market';
 
 export interface TestRuntime {
@@ -18,6 +19,7 @@ export async function buildTestRuntime(options: {
   transport?: DiscordTransport;
   pushplusTransport?: PushplusTransport;
   hypertrackerTransport?: HyperTrackerTransport;
+  cmcLiquidationTransport?: CmcLiquidationTransport;
   hypertrackerApiKey?: string;
   engineTiming?: { settleMs?: number; tickThrottleMs?: number; baselineDelayMs?: number };
   serveStatic?: boolean;
@@ -31,6 +33,7 @@ export async function buildTestRuntime(options: {
     discordTransport: options.transport,
     pushplusTransport: options.pushplusTransport,
     hypertrackerTransport: options.hypertrackerTransport,
+    cmcLiquidationTransport: options.cmcLiquidationTransport,
     allowNonOfficialDiscord: true,
     serveStatic: options.serveStatic ?? false,
     logger: false,

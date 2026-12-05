@@ -18,6 +18,7 @@ import {
   type PositionCalculationSummary,
   type PositionCalculationResult,
   type PositionCalculatorConfig,
+  type CmcLiquidationMap,
   type HyperTrackerSnapshot,
   type ExpressionNode,
   type Rule,
@@ -310,6 +311,12 @@ CREATE INDEX IF NOT EXISTS idx_position_calculations_replay
   ON position_calculations(replay_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS hypertracker_snapshots (
+  coin TEXT PRIMARY KEY,
+  fetched_at INTEGER NOT NULL,
+  payload_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cmc_liquidation_snapshots (
   coin TEXT PRIMARY KEY,
   fetched_at INTEGER NOT NULL,
   payload_json TEXT NOT NULL
@@ -1197,6 +1204,26 @@ export class Store {
   saveHyperTrackerSnapshot(snapshot: HyperTrackerSnapshot): void {
     this.db.prepare(
       `INSERT INTO hypertracker_snapshots (coin, fetched_at, payload_json)
+       VALUES (?, ?, ?)
+       ON CONFLICT(coin) DO UPDATE SET fetched_at=excluded.fetched_at, payload_json=excluded.payload_json`,
+    ).run(snapshot.coin.toUpperCase(), snapshot.fetchedAt, JSON.stringify(snapshot));
+  }
+
+  getCmcLiquidationSnapshot(coin: string): CmcLiquidationMap | null {
+    const row = this.db.prepare(
+      'SELECT payload_json FROM cmc_liquidation_snapshots WHERE coin=?',
+    ).get(coin.toUpperCase()) as { payload_json: string } | undefined;
+    if (!row) return null;
+    try {
+      return JSON.parse(row.payload_json) as CmcLiquidationMap;
+    } catch {
+      return null;
+    }
+  }
+
+  saveCmcLiquidationSnapshot(snapshot: CmcLiquidationMap): void {
+    this.db.prepare(
+      `INSERT INTO cmc_liquidation_snapshots (coin, fetched_at, payload_json)
        VALUES (?, ?, ?)
        ON CONFLICT(coin) DO UPDATE SET fetched_at=excluded.fetched_at, payload_json=excluded.payload_json`,
     ).run(snapshot.coin.toUpperCase(), snapshot.fetchedAt, JSON.stringify(snapshot));

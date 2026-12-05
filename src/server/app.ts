@@ -16,6 +16,8 @@ import { PushplusClient, type PushplusTransport } from './alerts/pushplus';
 import { DeliveryWorker } from './alerts/worker';
 import { HyperTrackerClient, type HyperTrackerTransport } from './hypertracker/client';
 import { HyperTrackerService } from './hypertracker/service';
+import { CmcLiquidationClient, type CmcLiquidationTransport } from './cmc-liquidation/client';
+import { CmcLiquidationService } from './cmc-liquidation/service';
 import { registerApiRoutes } from './api/routes';
 
 export interface RuntimeOptions {
@@ -29,6 +31,7 @@ export interface RuntimeOptions {
   dataDir?: string;
   engineTiming?: { settleMs?: number; tickThrottleMs?: number; baselineDelayMs?: number };
   hypertrackerTransport?: HyperTrackerTransport;
+  cmcLiquidationTransport?: CmcLiquidationTransport;
 }
 
 export interface Runtime {
@@ -41,6 +44,7 @@ export interface Runtime {
   discord: DiscordClient;
   pushplus: PushplusClient;
   hypertracker: HyperTrackerService;
+  cmcLiquidation: CmcLiquidationService;
   worker: DeliveryWorker;
   engine: RuleEngine;
   bus: EventEmitter;
@@ -118,6 +122,15 @@ export async function createRuntime(options: RuntimeOptions = {}): Promise<Runti
     store,
     coins: config.hypertrackerCoins,
   });
+  const cmcLiquidation = new CmcLiquidationService({
+    client: new CmcLiquidationClient({
+      network,
+      getProxy: () => settings.getProxyForMarket(),
+      transport: options.cmcLiquidationTransport,
+    }),
+    store,
+    coins: config.hypertrackerCoins,
+  });
   const worker = new DeliveryWorker({
     store,
     discord,
@@ -161,6 +174,7 @@ export async function createRuntime(options: RuntimeOptions = {}): Promise<Runti
     discord,
     pushplus,
     hypertracker,
+    cmcLiquidation,
     bus,
     serveStatic,
     logger: options.logger,
@@ -177,6 +191,7 @@ export async function createRuntime(options: RuntimeOptions = {}): Promise<Runti
     discord,
     pushplus,
     hypertracker,
+    cmcLiquidation,
     worker,
     engine,
     bus,
@@ -200,7 +215,7 @@ export async function createRuntime(options: RuntimeOptions = {}): Promise<Runti
 
 async function buildApp(
   config: AppConfig,
-  services: Pick<Runtime, 'store' | 'settings' | 'market' | 'engine' | 'worker' | 'discord' | 'pushplus' | 'hypertracker' | 'bus'> & {
+  services: Pick<Runtime, 'store' | 'settings' | 'market' | 'engine' | 'worker' | 'discord' | 'pushplus' | 'hypertracker' | 'cmcLiquidation' | 'bus'> & {
     serveStatic: boolean;
     logger?: FastifyServerOptions['logger'];
   },

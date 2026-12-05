@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - HyperTracker liquidation map and OI module: direct HyperTracker API integration, manual refresh with local SQLite caching, zoomable/draggable vertical liquidation bars with cumulative long/short area overlays, 30-day OI history with Hyperliquid daily volume bars, per-chart refresh with cloud-freshness caching, and mobile layouts.
+- Added a separate CMC Hyperliquid Exact liquidation-map module with leverage-band bars, cumulative long/short areas, key liquidation levels, manual refresh and local caching.
 - Rule editor: a separate “save keeping status” action that stays on the editor and preserves whether the rule is enabled or disabled; long rule names truncate cleanly while list action buttons stay on one row.
 - Custom historical replay periods: inclusive date ranges plus daily time windows (with timezone, all-day and overnight support), presets/defaults, and an async job pipeline.
 - Batched OKX history paging (100 bars/request, 130ms request gate) with local SQLite persistence; async jobs expose phase, conservative ETA and reload recovery. Strict custom ranges reject gaps except a late current candle.

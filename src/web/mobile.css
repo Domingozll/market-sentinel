@@ -172,6 +172,10 @@
   .ht-setup,.ht-empty{padding:15px}
   .ht-env-list{grid-template-columns:1fr;gap:4px}
   .ht-meta-grid{grid-template-columns:1fr;padding:7px 13px 2px}
+  .cmc-layout{grid-template-columns:1fr;padding:10px}
+  .cmc-cards{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .cmc-exact-note{grid-column:1/-1}
+  .cmc-liquidation-chart{height:390px}
   .channel-grid{grid-template-columns:1fr}
   .settings-stack{gap:12px}
   .settings-block-head{padding:13px 13px 11px;flex-wrap:wrap;gap:8px}
@@ -234,6 +238,8 @@
   .ht-stat-value{font-size:18px}
   .ht-chart{height:390px}
   .ht-oi-history-chart{height:320px!important}
+  .cmc-cards{grid-template-columns:1fr}
+  .cmc-liquidation-chart{height:340px}
   .action-bar .row{width:100%}
   .action-bar .row .btn{flex:1}
   .trial-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}

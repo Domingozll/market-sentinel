@@ -17,6 +17,7 @@ import type {
 import { api } from '../api';
 import { useToast } from '../context';
 import { LiquidationHeatmapChart, OiHistoryChart } from '../components/HyperTrackerCharts';
+import { CmcLiquidationModule } from '../components/CmcLiquidationModule';
 import { ErrorBanner, PageHeader, StatusPill } from '../components/ui';
 import { formatCompact, formatDateTime, formatPrice } from '../lib/format';
 
@@ -287,6 +288,8 @@ export function LiquidationsPage() {
               )}
             </div>
           </section>
+
+          <CmcLiquidationModule coin={coin} />
 
           <section className="panel ht-meta">
             <div className="panel-head">

@@ -665,6 +665,44 @@ data: {"now":...}
 
 HyperTracker 热力图是估算数据且约 25–30 分钟更新；页面不会把它标为实时精确清算数据。
 
+## CMC 清算地图
+
+该模块使用 CoinMarketCap 的 Hyperliquid Exact 清算地图数据，服务端代理请求；浏览器不直接访问 CMC API。页面加载只读取缓存，手动刷新才请求 CMC。
+
+### `GET /api/cmc-liquidation/status?coin=ETH`
+
+```json
+{
+  "status": {
+    "supported": true,
+    "coins": ["BTC", "ETH"],
+    "hasSnapshot": true,
+    "lastRefreshAt": 1796463822281,
+    "lastError": null
+  }
+}
+```
+
+### `GET /api/cmc-liquidation/snapshot?coin=ETH`
+
+只读取本机 SQLite 缓存，不调用 CMC。快照包含：
+
+- `mark`、`price`、`change24h`、`asOf`、`fetchedAt`
+- `longBuckets` / `shortBuckets`：`price`、`endPrice`、`amount`、`leverage`、`cumulative`
+- `keyLevels.shorts/longs`：关键清算价、距离、金额
+- `largestMagnetZone`
+- `liquidityAboveBelow`
+
+### `POST /api/cmc-liquidation/refresh`
+
+```json
+{ "coin": "ETH" }
+```
+
+手动请求 CMC 并保存快照。当前支持 BTC、ETH；不支持的其他币种返回 400。CMC 上游失败返回 502，并保留旧快照。
+
+CMC 数据更新频率约 60 秒，但本页面不会自动轮询；CMC 快照与 HyperTracker 快照分开缓存，不混合计算。
+
 ## 设置
 
 ### `GET /api/settings`

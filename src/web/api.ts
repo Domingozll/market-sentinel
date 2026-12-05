@@ -21,6 +21,8 @@ import type {
   TriggerMode,
   AppStatus,
   DiagnosticInfo,
+  CmcLiquidationMap,
+  CmcLiquidationStatus,
   HyperTrackerRefreshResult,
   HyperTrackerRefreshSection,
   HyperTrackerSnapshot,
@@ -247,6 +249,18 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ coin, section }),
     }),
+  cmcLiquidationStatus: (coin?: string) =>
+    request<{ status: CmcLiquidationStatus }>(`/api/cmc-liquidation/status${coin ? `?coin=${encodeURIComponent(coin)}` : ''}`),
+  cmcLiquidationSnapshot: (coin: string) =>
+    request<{ snapshot: CmcLiquidationMap | null; status: CmcLiquidationStatus }>(
+      `/api/cmc-liquidation/snapshot?coin=${encodeURIComponent(coin)}`,
+    ),
+  refreshCmcLiquidation: (coin: string) =>
+    request<{ snapshot: CmcLiquidationMap; status: CmcLiquidationStatus }>('/api/cmc-liquidation/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ coin }),
+    }),
+
   settings: () => request<{ settings: PublicSettings }>('/api/settings'),
   saveSettings: (payload: Record<string, unknown>) =>
     request<{ settings: PublicSettings }>('/api/settings', { method: 'PUT', body: JSON.stringify(payload) }),

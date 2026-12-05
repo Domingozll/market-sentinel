@@ -26,6 +26,8 @@ import type { DiscordClient } from '../alerts/discord';
 import type { PushplusClient } from '../alerts/pushplus';
 import { HyperTrackerError } from '../hypertracker/client';
 import type { HyperTrackerService } from '../hypertracker/service';
+import { CmcLiquidationError } from '../cmc-liquidation/client';
+import type { CmcLiquidationService } from '../cmc-liquidation/service';
 import { parseRuleInput } from '../rules/schema';
 import { ruleSummary } from '../rules/summary';
 import { toRuleView } from '../rules/service';
@@ -52,6 +54,7 @@ export interface ApiServices {
   discord: DiscordClient;
   pushplus: PushplusClient;
   hypertracker: HyperTrackerService;
+  cmcLiquidation: CmcLiquidationService;
   bus: EventEmitter;
 }
 
@@ -189,7 +192,7 @@ function positionCacheKey(config: PositionCalculatorConfig, triggerIndexes: numb
 }
 
 export async function registerApiRoutes(app: FastifyInstance, services: ApiServices): Promise<void> {
-  const { store, settings, market, engine, worker, discord, pushplus, hypertracker, bus, config } = services;
+  const { store, settings, market, engine, worker, discord, pushplus, hypertracker, cmcLiquidation, bus, config } = services;
   const sseClients = new Set<() => void>();
   app.addHook('onClose', async () => {
     for (const cleanup of sseClients) cleanup();
@@ -918,6 +921,41 @@ export async function registerApiRoutes(app: FastifyInstance, services: ApiServi
         return reply.code(error.statusCode).send({ error: error.message, status: hypertracker.getStatus(coin) });
       }
       return reply.code(502).send({ error: `HyperTracker 刷新失败：${safeError(error)}`, status: hypertracker.getStatus(coin) });
+    }
+  });
+
+  app.get('/api/cmc-liquidation/status', async (request) => {
+    const q = (request.query ?? {}) as Record<string, unknown>;
+    const coin = typeof q.coin === 'string' ? q.coin : undefined;
+    return { status: cmcLiquidation.getStatus(coin) };
+  });
+
+  app.get('/api/cmc-liquidation/snapshot', async (request, reply) => {
+    const q = (request.query ?? {}) as Record<string, unknown>;
+    const coin = typeof q.coin === 'string' && q.coin.trim() ? q.coin : cmcLiquidation.getCoins()[0];
+    if (!coin) return reply.code(400).send({ error: '没有可用的 CMC 清算地图品种' });
+    try {
+      return { snapshot: cmcLiquidation.getSnapshot(coin), status: cmcLiquidation.getStatus(coin) };
+    } catch (error) {
+      if (error instanceof CmcLiquidationError) {
+        return reply.code(error.statusCode).send({ error: error.message, status: cmcLiquidation.getStatus(coin) });
+      }
+      return reply.code(500).send({ error: safeError(error) });
+    }
+  });
+
+  app.post('/api/cmc-liquidation/refresh', async (request, reply) => {
+    const raw = bodyObject(request.body ?? {});
+    const coin = typeof raw.coin === 'string' && raw.coin.trim() ? raw.coin : cmcLiquidation.getCoins()[0];
+    if (!coin) return reply.code(400).send({ error: '没有可用的 CMC 清算地图品种' });
+    try {
+      const snapshot = await cmcLiquidation.refresh(coin);
+      return { snapshot, status: cmcLiquidation.getStatus(snapshot.coin) };
+    } catch (error) {
+      if (error instanceof CmcLiquidationError) {
+        return reply.code(error.statusCode).send({ error: error.message, status: cmcLiquidation.getStatus(coin) });
+      }
+      return reply.code(502).send({ error: `CMC 清算地图刷新失败：${safeError(error)}`, status: cmcLiquidation.getStatus(coin) });
     }
   });
 

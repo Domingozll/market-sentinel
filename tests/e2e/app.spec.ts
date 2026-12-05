@@ -294,6 +294,9 @@ test.describe.serial('Market Sentinel system flow', () => {
     await expect(page.locator('.ht-chart-panel').filter({ hasText: '日交易量' })).toBeVisible();
     await expect(page.locator('.ht-stat-grid')).toContainText('估算清算总额');
     await expect(page.locator('.ht-meta-grid')).toContainText('HyperTracker');
+    await page.getByTestId('refresh-cmc-liquidation').click();
+    await expect(page.getByTestId('cmc-liquidation-chart')).toBeVisible();
+    await expect(page.locator('.cmc-panel')).toContainText('关键清算位');
     await page.getByTestId('refresh-heatmap').click();
     await expect(page.locator('.toast-item').last()).toContainText('缓存');
     const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
@@ -316,6 +319,10 @@ test.describe.serial('Market Sentinel system flow', () => {
       await expect(page.getByTestId('liquidation-heatmap-chart')).toBeVisible();
       await expect(page.getByTestId('oi-history-chart')).toBeVisible();
       await expect(page.locator('.ht-chart-panel').filter({ hasText: '日交易量' })).toBeVisible();
+      if (!(await page.getByTestId('cmc-liquidation-chart').isVisible().catch(() => false))) {
+        await page.getByTestId('refresh-cmc-liquidation').click();
+      }
+      await expect(page.getByTestId('cmc-liquidation-chart')).toBeVisible();
       await expect(page.getByRole('link', { name: /清算/ })).toBeVisible();
       const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
       expect(overflow.sw).toBe(overflow.iw);

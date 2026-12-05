@@ -7,6 +7,7 @@ import type { Candle } from '../../src/shared/types';
 import type { DiscordTransport } from '../../src/server/alerts/discord';
 import type { PushplusTransport } from '../../src/server/alerts/pushplus';
 import type { HyperTrackerTransport } from '../../src/server/hypertracker/client';
+import type { CmcLiquidationTransport } from '../../src/server/cmc-liquidation/client';
 
 const symbol = 'BTC-USDT-SWAP';
 const timeframe = '5m' as const;
@@ -49,6 +50,47 @@ const pushplusTransport: PushplusTransport = {
       status: 200,
       headers: { 'content-type': 'application/json' },
     });
+  },
+};
+
+const cmcLiquidationTransport: CmcLiquidationTransport = {
+  async fetch(url) {
+    if (url.includes('/data-api/v3/liquidations/map/latest')) {
+      const baseId = new URL(url).searchParams.get('baseId');
+      const eth = baseId === '1027';
+      const mark = eth ? 1393.25 : 60000;
+      return Response.json({
+        data: {
+          baseId: eth ? 1027 : 1,
+          coin: eth ? { name: 'Ethereum', slug: 'ethereum', symbol: 'ETH' } : { name: 'Bitcoin', slug: 'bitcoin', symbol: 'BTC' },
+          mark,
+          asOf: '1796463600000',
+          longBuckets: [
+            { price: 1383, endPrice: 1384, amount: 12_500_000, leverage: 38, cumulative: 12_500_000 },
+            { price: 1271, endPrice: 1272, amount: 29_200_000, leverage: 9, cumulative: 133_500_000 },
+            { price: 1171, endPrice: 1172, amount: 36_600_000, leverage: 6, cumulative: 249_200_000 },
+            { price: 893, endPrice: 894, amount: 21_900_000, leverage: 3, cumulative: 421_100_000 },
+          ],
+          shortBuckets: [
+            { price: 1411, endPrice: 1412, amount: 183_000, leverage: 30, cumulative: 183_000 },
+            { price: 1704, endPrice: 1706, amount: 49_500_000, leverage: 4, cumulative: 60_400_000 },
+            { price: 1928, endPrice: 1930, amount: 16_300_000, leverage: 2, cumulative: 149_700_000 },
+            { price: 2292, endPrice: 2294, amount: 7_800_000, leverage: 3, cumulative: 179_900_000 },
+          ],
+          cards: {
+            price: { price: 1390.71, change24h: -10.3 },
+            keyLevels: {
+              shorts: { level: 1705, distancePct: 22.47, notional: 49_532_010 },
+              longs: { level: 1339.5, distancePct: -3.79, notional: 39_864_719 },
+            },
+            largestMagnetZone: { side: 'short', level: 1705, notional: 49_532_010, chip: 'Above' },
+            liquidityAboveBelow: { above: 179_948_263, below: 489_419_558 },
+          },
+        },
+        status: { error_code: '0' },
+      });
+    }
+    return new Response('not found', { status: 404 });
   },
 };
 
@@ -103,6 +145,7 @@ const runtime = await createRuntime({
   discordTransport: transport,
   pushplusTransport,
   hypertrackerTransport,
+  cmcLiquidationTransport,
   serveStatic: true,
   logger: false,
   engineTiming: { settleMs: 80, tickThrottleMs: 80, baselineDelayMs: 80 },

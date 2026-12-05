@@ -713,3 +713,54 @@ export const DELIVERY_STATUS_LABEL: Record<DeliveryInfo['status'], string> = {
   dead: '发送失败',
   skipped: '未通知',
 };
+
+export interface CmcLiquidationBucket {
+  price: number;
+  endPrice: number;
+  amount: number;
+  leverage: number;
+  cumulative: number;
+}
+
+export interface CmcLiquidationKeyLevel {
+  level: number;
+  distancePct: number;
+  notional: number;
+}
+
+export interface CmcLiquidationMap {
+  coin: string;
+  symbol: string;
+  name: string;
+  mark: number;
+  asOf: number;
+  fetchedAt: number;
+  change24h: number | null;
+  price: number;
+  longBuckets: CmcLiquidationBucket[];
+  shortBuckets: CmcLiquidationBucket[];
+  keyLevels: {
+    shorts: CmcLiquidationKeyLevel | null;
+    longs: CmcLiquidationKeyLevel | null;
+  };
+  largestMagnetZone: {
+    side: 'long' | 'short';
+    level: number;
+    notional: number;
+    chip: string;
+  } | null;
+  liquidityAboveBelow: {
+    above: number;
+    below: number;
+  };
+  source: 'coinmarketcap';
+  exact: true;
+}
+
+export interface CmcLiquidationStatus {
+  supported: boolean;
+  coins: string[];
+  hasSnapshot: boolean;
+  lastRefreshAt: number | null;
+  lastError: string | null;
+}

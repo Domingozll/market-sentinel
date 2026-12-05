@@ -669,3 +669,39 @@ h1,h2,h3,p{margin-top:0}
 .ht-env-list{display:grid;grid-template-columns:minmax(230px,auto) 1fr;gap:6px 12px;margin-top:13px;align-items:center;font-size:9px;color:#6f838f}
 .ht-env-list code{color:#8fd6c9;background:#0b171a;border:1px solid #1d3839;border-radius:4px;padding:3px 6px;font-size:8.5px}
 .ht-loading{display:flex;align-items:center;gap:8px;padding:40px 20px;color:#718893;font-size:10px}
+
+/* CMC liquidation map */
+.cmc-panel{margin-bottom:11px;border-color:rgba(79,155,255,.18)}
+.cmc-layout{display:grid;grid-template-columns:248px minmax(0,1fr);gap:12px;padding:12px 14px 10px;min-width:0}
+.cmc-cards{display:flex;flex-direction:column;gap:8px;min-width:0}
+.cmc-card{border:1px solid #1b303b;border-radius:7px;background:#0c161d;padding:11px 12px;min-width:0}
+.cmc-card-title{display:flex;align-items:center;gap:4px;color:#b9cbd4;font-size:9px;font-weight:600;margin-bottom:8px}
+.cmc-card-title svg{color:#5f7e8c}
+.cmc-level-row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-top:1px solid #162630;font-size:9px}
+.cmc-level-row .cmc-level-side{font-size:8px;color:#78909c;text-transform:uppercase;letter-spacing:.04em}
+.cmc-level-row b{font-size:13px;font-weight:600;color:#d7e6ec;text-align:right}
+.cmc-level-row.short b{color:#5fe1d1}
+.cmc-level-row.long b{color:#f08c80}
+.cmc-level-distance{font-size:8px;color:#6d838d}
+.cmc-level-notional{font-size:8px;color:#9ab0b9;text-align:right}
+.cmc-price-row{display:grid;grid-template-columns:18px 1fr auto auto;align-items:center;gap:5px;padding:9px 0;border-top:1px solid #162630;border-bottom:1px solid #162630;font-size:9px;color:#8ba2ad}
+.cmc-coin-dot{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:#263f4b;color:#d9edf2;font-size:8px;font-weight:700}
+.cmc-price-row b{font-size:12px;color:#e3eff3}
+.cmc-change{font-size:8px;color:#8b9ca4}.cmc-change.down{color:#ef7c6f}.cmc-change.up{color:#31d7c2}
+.cmc-magnet-head{display:flex;align-items:center;gap:7px;margin-bottom:4px}
+.cmc-magnet-head b{font-size:18px;letter-spacing:-.03em;color:#e3eff3}
+.cmc-magnet-head span{border:1px solid rgba(49,215,194,.22);border-radius:9px;background:rgba(49,215,194,.1);color:#64dfd0;font-size:7px;padding:2px 5px}
+.cmc-muted{font-size:8px;color:#718891;line-height:1.5}
+.cmc-ab-bar{height:6px;display:flex;overflow:hidden;border-radius:4px;background:#152630;margin:7px 0 8px}
+.cmc-ab-bar .below{background:#31d7c2}.cmc-ab-bar .above{background:#ef7c6f}
+.cmc-ab-labels{display:flex;justify-content:space-between;gap:5px;color:#728994;font-size:8px}
+.cmc-ab-labels>div{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.cmc-ab-labels b{color:#b8cbd3;font-weight:500}
+.cmc-ab-labels .dot{width:5px;height:5px;border-radius:50%}
+.cmc-ab-labels .dot.below{background:#31d7c2}.cmc-ab-labels .dot.above{background:#ef7c6f}
+.cmc-exact-note{display:flex;gap:5px;align-items:flex-start;color:#708891;font-size:8px;line-height:1.5;padding:2px 1px}
+.cmc-exact-note svg{flex:0 0 auto;color:#63c9bd;margin-top:1px}
+.cmc-chart-body{min-width:0;min-height:0;padding:0 2px}
+.cmc-liquidation-chart{height:480px}
+.cmc-empty{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 14px 12px;padding:28px 12px;text-align:left}
+.cmc-empty .btn{margin-left:6px}
