@@ -10,20 +10,49 @@ import { formatCompact, formatDateTime, formatPrice } from '../lib/format';
 const AXIS_COLOR = '#5b7280';
 const GRID_LINE = 'rgba(80,110,120,.16)';
 
-function useChart(option: echarts.EChartsOption, className: string, testId: string) {
+function useChart(
+  option: echarts.EChartsOption,
+  className: string,
+  testId: string,
+  onZoom?: (chart: echarts.ECharts, event?: unknown) => void,
+) {
   const ref = useRef<HTMLDivElement>(null);
+  const onZoomRef = useRef(onZoom);
+  useEffect(() => { onZoomRef.current = onZoom; }, [onZoom]);
   useEffect(() => {
     if (!ref.current) return;
     const chart = echarts.init(ref.current, undefined, { renderer: 'canvas' });
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(ref.current);
+    const handleZoom = (event: unknown) => onZoomRef.current?.(chart, event);
+    chart.on('datazoom', handleZoom);
     chart.setOption(option, true);
     return () => {
+      chart.off('datazoom', handleZoom);
       observer.disconnect();
       chart.dispose();
     };
   }, [className, option, testId]);
   return <div ref={ref} className={className} data-testid={testId} />;
+}
+
+function niceMax(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const normalized = value / power;
+  const step = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+  return step * power;
+}
+
+function dataZoomScope(chart: echarts.ECharts, event?: unknown): { start: number; end: number } {
+  const raw = event as { start?: number; end?: number; batch?: Array<{ start?: number; end?: number }> } | undefined;
+  const eventZoom = raw?.batch?.[0] ?? raw;
+  const option = chart.getOption() as { dataZoom?: Array<{ start?: number; end?: number }> };
+  const zoom = eventZoom ?? option.dataZoom?.[0];
+  return {
+    start: Math.max(0, Math.min(100, Number(zoom?.start ?? 0))),
+    end: Math.max(0, Math.min(100, Number(zoom?.end ?? 100))),
+  };
 }
 
 function grid(left = 70, right = 30, bottom = 64, top = 20) {
@@ -229,7 +258,50 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
       ],
     };
   }, [heatmap]);
-  return useChart(option, 'ht-chart ht-liquidation-chart', 'liquidation-heatmap-chart');
+
+  const onZoom = useMemo(() => (chart: echarts.ECharts, event?: unknown) => {
+    const bins = heatmap.bins;
+    if (!bins.length) return;
+    const { start, end } = dataZoomScope(chart, event);
+    const from = Math.max(0, Math.floor((bins.length * start) / 100));
+    const to = Math.min(bins.length, Math.ceil((bins.length * end) / 100));
+    if (to <= from) return;
+    let maxAmount = 0;
+    let maxCumulative = 0;
+    let runningLong = 0;
+    let runningShort = 0;
+    const markIndex = nearestBinIndex(heatmap);
+    const longBars = bins.map((bin) => {
+      const mid = (bin.priceBinStart + bin.priceBinEnd) / 2;
+      return mid <= heatmap.markPx ? bin.liquidationValue : 0;
+    });
+    const shortBars = bins.map((bin) => {
+      const mid = (bin.priceBinStart + bin.priceBinEnd) / 2;
+      return mid > heatmap.markPx ? bin.liquidationValue : 0;
+    });
+    const longCumulative: (number | null)[] = Array(bins.length).fill(null);
+    const shortCumulative: (number | null)[] = Array(bins.length).fill(null);
+    for (let index = markIndex; index >= 0; index--) {
+      runningLong += longBars[index];
+      longCumulative[index] = runningLong;
+    }
+    for (let index = markIndex; index < bins.length; index++) {
+      runningShort += shortBars[index];
+      shortCumulative[index] = runningShort;
+    }
+    for (let index = from; index < to; index++) {
+      maxAmount = Math.max(maxAmount, longBars[index], shortBars[index]);
+      maxCumulative = Math.max(maxCumulative, longCumulative[index] ?? 0, shortCumulative[index] ?? 0);
+    }
+    chart.setOption({
+      yAxis: [
+        { max: niceMax(maxAmount) },
+        { max: niceMax(maxCumulative) },
+      ],
+    });
+  }, [heatmap]);
+
+  return useChart(option, 'ht-chart ht-liquidation-chart', 'liquidation-heatmap-chart', onZoom);
 }
 
 export function OiHistoryChart({

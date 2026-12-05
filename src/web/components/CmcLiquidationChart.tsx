@@ -13,20 +13,49 @@ const BANDS = [
   { name: '25x–49x', min: 25, max: 999, color: '#ef7c6f' },
 ] as const;
 
-function useChart(option: echarts.EChartsOption, className: string, testId: string) {
+function useChart(
+  option: echarts.EChartsOption,
+  className: string,
+  testId: string,
+  onZoom?: (chart: echarts.ECharts, event?: unknown) => void,
+) {
   const ref = useRef<HTMLDivElement>(null);
+  const onZoomRef = useRef(onZoom);
+  useEffect(() => { onZoomRef.current = onZoom; }, [onZoom]);
   useEffect(() => {
     if (!ref.current) return;
     const chart = echarts.init(ref.current, undefined, { renderer: 'canvas' });
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(ref.current);
+    const handleZoom = (event: unknown) => onZoomRef.current?.(chart, event);
+    chart.on('datazoom', handleZoom);
     chart.setOption(option, true);
     return () => {
+      chart.off('datazoom', handleZoom);
       observer.disconnect();
       chart.dispose();
     };
   }, [className, option, testId]);
   return <div ref={ref} className={className} data-testid={testId} />;
+}
+
+function niceMax(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const normalized = value / power;
+  const step = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+  return step * power;
+}
+
+function dataZoomScope(chart: echarts.ECharts, event?: unknown): { start: number; end: number } {
+  const raw = event as { start?: number; end?: number; batch?: Array<{ start?: number; end?: number }> } | undefined;
+  const eventZoom = raw?.batch?.[0] ?? raw;
+  const option = chart.getOption() as { dataZoom?: Array<{ start?: number; end?: number }> };
+  const zoom = eventZoom ?? option.dataZoom?.[0];
+  return {
+    start: Math.max(0, Math.min(100, Number(zoom?.start ?? 0))),
+    end: Math.max(0, Math.min(100, Number(zoom?.end ?? 100))),
+  };
 }
 
 type SideBucket = CmcLiquidationBucket & { side: 'long' | 'short' };
@@ -217,5 +246,30 @@ export function CmcLiquidationChart({ map }: { map: CmcLiquidationMap }) {
       ],
     };
   }, [map]);
-  return useChart(option, 'ht-chart cmc-liquidation-chart', 'cmc-liquidation-chart');
+
+  const onZoom = useMemo(() => (chart: echarts.ECharts, event?: unknown) => {
+    const { start, end } = dataZoomScope(chart, event);
+    const allPrices = [
+      ...map.longBuckets.map((bucket) => bucket.price),
+      ...map.shortBuckets.map((bucket) => bucket.price),
+    ];
+    if (!allPrices.length) return;
+    const minPrice = Math.floor(Math.min(...allPrices) * 0.98);
+    const maxPrice = Math.ceil(Math.max(...allPrices) * 1.02);
+    const low = minPrice + ((maxPrice - minPrice) * start) / 100;
+    const high = minPrice + ((maxPrice - minPrice) * end) / 100;
+    const visible = [
+      ...map.longBuckets.map((bucket) => ({ ...bucket, side: 'long' as const })),
+      ...map.shortBuckets.map((bucket) => ({ ...bucket, side: 'short' as const })),
+    ].filter((bucket) => bucket.price >= low && bucket.price <= high);
+    if (!visible.length) return;
+    chart.setOption({
+      yAxis: [
+        { max: niceMax(Math.max(...visible.map((bucket) => bucket.amount))) },
+        { max: niceMax(Math.max(...visible.map((bucket) => bucket.cumulative))) },
+      ],
+    });
+  }, [map]);
+
+  return useChart(option, 'ht-chart cmc-liquidation-chart', 'cmc-liquidation-chart', onZoom);
 }

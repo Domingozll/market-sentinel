@@ -189,7 +189,7 @@ export function CmcLiquidationModule({ coin }: { coin: string }) {
             <div className="ht-chart-note">
               <Info size={12} />
               柱高为价格带内将清算的仓位价值，颜色表示杠杆区间；红/青面积为多空累计仓位价值。
-              缩放/拖动可用滚轮、拖拽或下方滑块。
+              缩放/拖动可用滚轮、拖拽或下方滑块；Y 轴会随可见价格区间自动缩放，便于查看小额清算柱。
             </div>
           </div>
         </div>

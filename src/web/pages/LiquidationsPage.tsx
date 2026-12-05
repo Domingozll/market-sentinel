@@ -244,7 +244,7 @@ export function LiquidationsPage() {
                   <div className="ht-chart-note">
                     <Info size={12} />
                     纵向柱表示每个价格桶的估算清算量；多空累计面积以当前标记价为界向两侧累计。
-                    缩放/拖动可用鼠标滚轮、拖拽或下方滑块。
+                    缩放/拖动可用鼠标滚轮、拖拽或下方滑块；Y 轴会随可见价格区间自动缩放，便于查看小额清算柱。
                   </div>
                 </>
               ) : (
