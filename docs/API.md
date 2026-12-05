@@ -593,6 +593,7 @@ data: {"now":...}
     "heatmap": {
       "markPx": 60000,
       "asOf": 1796130000000,
+      "fetchedAt": 1796130000000,
       "bins": [
         {
           "priceBinIndex": 0,
@@ -609,15 +610,12 @@ data: {"now":...}
       "estimated": true,
       "sideInferred": true
     },
-    "oiOverview": {
-      "asOf": 1796130000000,
-      "totalValue": 2150000000,
-      "coins": []
-    },
+    "stateCheckedAt": 1796130000000,
     "oiHistory": {
       "coin": "BTC",
       "from": 1794000000000,
       "to": 1796130000000,
+      "fetchedAt": 1796130000000,
       "points": []
     },
     "volumeHistory": {
@@ -625,6 +623,7 @@ data: {"now":...}
       "interval": "1d",
       "from": 1794000000000,
       "to": 1796130000000,
+      "fetchedAt": 1796130000000,
       "points": [{ "time": 1796000000000, "volumeQuote": 123456789, "tradeCount": 12345 }]
     },
     "warnings": []
@@ -638,23 +637,34 @@ data: {"now":...}
 ### `POST /api/hypertracker/refresh`
 
 ```json
-{ "coin": "BTC" }
+{ "coin": "BTC", "section": "heatmap" }
 ```
 
-手动请求 HyperTracker 并保存新快照，返回 `{ snapshot, status }`。没有 Key 返回 503；品种不合法返回 400；HyperTracker 上游错误返回 502，并保留旧快照。
+`section` 只能是 `heatmap` 或 `oi`，用于只刷新对应图表。返回 `{ snapshot, status, result }`：
 
-刷新包含：
+```json
+{
+  "result": {
+    "section": "heatmap",
+    "apiCalls": 3,
+    "skipped": false,
+    "reason": "已更新最新数据"
+  }
+}
+```
 
-- `/api/external/hypertracker/state/status`
-- `/api/external/exports/coins/{coin}/liquidation-heatmap`
-- `/api/external/positions/coins`
-- `/api/external/position-metrics/coin/{coin}`
-- Hyperliquid `allMids`（标记价，用于方向推断）
-- Hyperliquid `candleSnapshot`（1D 日交易量，用于 OI 图成交量柱）
+没有 Key 返回 503；品种或 section 不合法返回 400；HyperTracker 上游错误返回 502，并保留旧快照。
+
+缓存策略：
+
+- 热力图和 OI 共用 HyperTracker `state/status` 的 `nextUpdate`。当前时间早于 `nextUpdate` 时不重复检查状态。
+- 状态更新后，如果 `lastUpdate` 与缓存相同，不调用对应数据接口，直接返回缓存。
+- 热力图刷新只调用 `state/status`、Hyperliquid `allMids`、`liquidation-heatmap`。
+- OI 刷新只调用 `state/status`（到期时）、`position-metrics`、Hyperliquid `candleSnapshot`（1D 日交易量，10 分钟内复用）。
+- 云端未刷新时 `result.skipped=true`，`apiCalls` 只包含必要状态检查（通常为 0）。
 
 HyperTracker 热力图是估算数据且约 25–30 分钟更新；页面不会把它标为实时精确清算数据。
 
-## 设置
 ## 设置
 
 ### `GET /api/settings`

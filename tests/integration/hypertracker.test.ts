@@ -4,6 +4,7 @@ import { buildTestRuntime, jsonRequest, type TestRuntime } from '../helpers/test
 
 let runtime: TestRuntime | null = null;
 let calls = 0;
+let nextUpdate = '2099-12-05T07:58:00.000Z';
 
 const transport: HyperTrackerTransport = {
   async fetch(url, init) {
@@ -21,8 +22,10 @@ const transport: HyperTrackerTransport = {
     if (url.includes('/api/external/hypertracker/state/status')) {
       return Response.json({
         lastUpdate: '2026-12-05T07:30:00.000Z',
-        nextUpdate: '2026-12-05T07:58:00.000Z',
-        nextUpdateThreshold: '2026-12-05T08:04:00.000Z',
+        // Keep the state cache valid so the test can verify that repeated chart
+        // refreshes do not hit the network at all.
+        nextUpdate,
+        nextUpdateThreshold: '2099-12-05T08:04:00.000Z',
       });
     }
     if (url.includes('/api/external/exports/coins/BTC/liquidation-heatmap')) {
@@ -36,13 +39,6 @@ const transport: HyperTrackerTransport = {
           { priceBinIndex: 3, priceBinStart: 68_000, priceBinEnd: 69_000, liquidationValue: 7_700_000, positionsCount: 210, mostImpactedSegment: 12 },
         ],
       });
-    }
-    if (url.includes('/api/external/positions/coins')) {
-      return Response.json([
-        { coin: 'BTC', totalValue: 1_200_000_000, totalValueLong: 600_000_000, totalValueShort: 600_000_000, count: 23000, countLong: 12000, countShort: 11000 },
-        { coin: 'ETH', totalValue: 700_000_000, totalValueLong: 350_000_000, totalValueShort: 350_000_000, count: 14000, countLong: 7000, countShort: 7000 },
-        { coin: 'SOL', totalValue: 250_000_000, totalValueLong: 125_000_000, totalValueShort: 125_000_000, count: 8000, countLong: 4200, countShort: 3800 },
-      ]);
     }
     if (url.includes('/api/external/position-metrics/coin/BTC')) {
       return Response.json({
@@ -61,10 +57,11 @@ afterEach(async () => {
   await runtime?.cleanup();
   runtime = null;
   calls = 0;
+  nextUpdate = '2099-12-05T07:58:00.000Z';
 });
 
 describe('HyperTracker API module', () => {
-  it('loads only cached data until a manual refresh, then persists the snapshot', async () => {
+  it('refreshes each chart independently, then reuses cache without duplicate calls', async () => {
     runtime = await buildTestRuntime({
       hypertrackerTransport: transport,
       hypertrackerApiKey: 'test-hypertracker-key',
@@ -79,28 +76,82 @@ describe('HyperTracker API module', () => {
     expect(initial.body.status).toMatchObject({ configured: true, hasSnapshot: false });
     expect(calls).toBe(0);
 
-    const refreshed = await jsonRequest(runtime.runtime, {
+    const heatmapRefresh = await jsonRequest(runtime.runtime, {
       method: 'POST',
       url: '/api/hypertracker/refresh',
-      payload: { coin: 'BTC' },
+      payload: { coin: 'BTC', section: 'heatmap' },
     });
-    expect(refreshed.statusCode).toBe(200);
-    expect(refreshed.body.snapshot.coin).toBe('BTC');
-    expect(refreshed.body.snapshot.heatmap.markPx).toBe(60000);
-    expect(refreshed.body.snapshot.heatmap.bins).toHaveLength(4);
-    expect(refreshed.body.snapshot.heatmap.totalLiquidationValue).toBe(20_800_000);
-    expect(refreshed.body.snapshot.oiOverview.totalValue).toBe(2_150_000_000);
-    expect(refreshed.body.snapshot.oiHistory.points).toHaveLength(2);
-    expect(refreshed.body.snapshot.volumeHistory.points).toHaveLength(2);
-    expect(refreshed.body.snapshot.volumeHistory.points[0].volumeQuote).toBe(60_000_000);
-    expect(refreshed.body.snapshot.state.lastUpdate).toBe('2026-12-05T07:30:00.000Z');
+    expect(heatmapRefresh.statusCode).toBe(200);
+    expect(heatmapRefresh.body.result).toMatchObject({ section: 'heatmap', apiCalls: 3, skipped: false });
+    expect(heatmapRefresh.body.snapshot.heatmap.markPx).toBe(60000);
+    expect(heatmapRefresh.body.snapshot.heatmap.bins).toHaveLength(4);
+    expect(heatmapRefresh.body.snapshot.heatmap.totalLiquidationValue).toBe(20_800_000);
+    expect(heatmapRefresh.body.snapshot.oiHistory.points).toHaveLength(0);
+    expect(calls).toBe(3);
+
+    const oiRefresh = await jsonRequest(runtime.runtime, {
+      method: 'POST',
+      url: '/api/hypertracker/refresh',
+      payload: { coin: 'BTC', section: 'oi' },
+    });
+    expect(oiRefresh.statusCode).toBe(200);
+    expect(oiRefresh.body.result).toMatchObject({ section: 'oi', apiCalls: 2, skipped: false });
+    expect(oiRefresh.body.snapshot.oiHistory.points).toHaveLength(2);
+    expect(oiRefresh.body.snapshot.oiHistory.fetchedAt).toBeGreaterThan(0);
+    expect(oiRefresh.body.snapshot.volumeHistory.points).toHaveLength(2);
+    expect(oiRefresh.body.snapshot.volumeHistory.points[0].volumeQuote).toBe(60_000_000);
+    expect(oiRefresh.body.snapshot.heatmap.bins).toHaveLength(4);
+    expect(calls).toBe(5);
+
+    const oiCached = await jsonRequest(runtime.runtime, {
+      method: 'POST',
+      url: '/api/hypertracker/refresh',
+      payload: { coin: 'BTC', section: 'oi' },
+    });
+    expect(oiCached.statusCode).toBe(200);
+    expect(oiCached.body.result).toMatchObject({ section: 'oi', apiCalls: 0, skipped: true });
+    expect(oiCached.body.result.reason).toContain('缓存');
+    expect(calls).toBe(5);
+
+    const heatmapCached = await jsonRequest(runtime.runtime, {
+      method: 'POST',
+      url: '/api/hypertracker/refresh',
+      payload: { coin: 'BTC', section: 'heatmap' },
+    });
+    expect(heatmapCached.statusCode).toBe(200);
+    expect(heatmapCached.body.result).toMatchObject({ section: 'heatmap', apiCalls: 0, skipped: true });
+    expect(calls).toBe(5);
 
     const cached = await jsonRequest(runtime.runtime, {
       method: 'GET',
       url: '/api/hypertracker/snapshot?coin=BTC',
     });
     expect(cached.body.snapshot.heatmap.bins).toHaveLength(4);
+    expect(cached.body.snapshot.oiHistory.points).toHaveLength(2);
     expect(cached.body.status).toMatchObject({ configured: true, hasSnapshot: true });
+  });
+
+  it('checks state when nextUpdate is due and skips the data interface if lastUpdate is unchanged', async () => {
+    nextUpdate = '2020-12-05T07:58:00.000Z';
+    runtime = await buildTestRuntime({
+      hypertrackerTransport: transport,
+      hypertrackerApiKey: 'test-hypertracker-key',
+    });
+    const first = await jsonRequest(runtime.runtime, {
+      method: 'POST',
+      url: '/api/hypertracker/refresh',
+      payload: { coin: 'BTC', section: 'heatmap' },
+    });
+    expect(first.body.result).toMatchObject({ apiCalls: 3, skipped: false });
+    const repeated = await jsonRequest(runtime.runtime, {
+      method: 'POST',
+      url: '/api/hypertracker/refresh',
+      payload: { coin: 'BTC', section: 'heatmap' },
+    });
+    expect(repeated.body.result).toMatchObject({ apiCalls: 1, skipped: true });
+    expect(repeated.body.result.reason).toContain('缓存');
+    // Only the state/status probe is repeated; mark price and heatmap are not re-requested.
+    expect(calls).toBe(4);
   });
 
   it('returns an explicit disabled state when the API key is missing', async () => {
@@ -117,23 +168,29 @@ describe('HyperTracker API module', () => {
     const refresh = await jsonRequest(runtime.runtime, {
       method: 'POST',
       url: '/api/hypertracker/refresh',
-      payload: { coin: 'BTC' },
+      payload: { coin: 'BTC', section: 'heatmap' },
     });
     expect(refresh.statusCode).toBe(503);
     expect(refresh.body.error).toContain('API Key');
   });
 
-  it('rejects unsupported coins without calling HyperTracker', async () => {
+  it('rejects unsupported coins and sections without calling HyperTracker', async () => {
     runtime = await buildTestRuntime({
       hypertrackerTransport: transport,
       hypertrackerApiKey: 'test-hypertracker-key',
     });
-    const invalid = await jsonRequest(runtime.runtime, {
+    const invalidCoin = await jsonRequest(runtime.runtime, {
       method: 'POST',
       url: '/api/hypertracker/refresh',
-      payload: { coin: 'DOGE' },
+      payload: { coin: 'DOGE', section: 'heatmap' },
     });
-    expect(invalid.statusCode).toBe(400);
+    expect(invalidCoin.statusCode).toBe(400);
+    const invalidSection = await jsonRequest(runtime.runtime, {
+      method: 'POST',
+      url: '/api/hypertracker/refresh',
+      payload: { coin: 'BTC', section: 'everything' },
+    });
+    expect(invalidSection.statusCode).toBe(400);
     expect(calls).toBe(0);
   });
 });

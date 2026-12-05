@@ -89,7 +89,7 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
       },
       tooltip: {
         trigger: 'axis',
-        axisPointer: { type: 'shadow' },
+        axisPointer: { type: 'line' },
         backgroundColor: 'rgba(8,16,21,.96)',
         borderColor: '#28424a',
         textStyle: { color: '#cfe0e8', fontSize: 10 },
@@ -134,7 +134,7 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
         },
       ],
       dataZoom: [
-        { type: 'inside', xAxisIndex: 0, start: xStart, end: xEnd },
+        { type: 'inside', xAxisIndex: 0, filterMode: 'filter', start: xStart, end: xEnd },
         {
           type: 'slider',
           xAxisIndex: 0,
@@ -155,7 +155,8 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
           name: '多头分桶',
           type: 'bar',
           yAxisIndex: 0,
-          barMaxWidth: 14,
+          barWidth: '58%',
+          clip: true,
           data: longBars,
           itemStyle: { color: '#ef7c6f', opacity: 0.82 },
           markLine: bins.length ? {
@@ -176,7 +177,8 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
           name: '空头分桶',
           type: 'bar',
           yAxisIndex: 0,
-          barMaxWidth: 14,
+          barWidth: '58%',
+          clip: true,
           data: shortBars,
           itemStyle: { color: '#31d7c2', opacity: 0.82 },
         },
@@ -190,6 +192,7 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
           connectNulls: false,
           lineStyle: { width: 1.5, color: '#ef7c6f' },
           areaStyle: { color: 'rgba(239,124,111,.18)' },
+          clip: true,
           z: 3,
         },
         {
@@ -202,6 +205,7 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
           connectNulls: false,
           lineStyle: { width: 1.5, color: '#31d7c2' },
           areaStyle: { color: 'rgba(49,215,194,.16)' },
+          clip: true,
           z: 3,
         },
       ],
@@ -303,7 +307,8 @@ export function OiHistoryChart({
           yAxisIndex: 1,
           data: volumePoints.map((point) => [point.time, point.volumeQuote]),
           itemStyle: { color: 'rgba(117,167,216,.36)', borderRadius: [2, 2, 0, 0] },
-          barMaxWidth: 18,
+          barMaxWidth: 14,
+          clip: true,
         },
         {
           name: '总 OI',
@@ -314,6 +319,7 @@ export function OiHistoryChart({
           data: points.map((point) => [point.time, point.totalPositionValue]),
           lineStyle: { width: 1.6, color: '#4f9bff' },
           areaStyle: { color: 'rgba(79,155,255,.08)' },
+          clip: true,
           itemStyle: { color: '#4f9bff' },
         },
         {
@@ -325,6 +331,7 @@ export function OiHistoryChart({
           data: points.map((point) => [point.time, point.totalPositionValueLong]),
           lineStyle: { width: 1, color: '#ef7c6f' },
           itemStyle: { color: '#ef7c6f' },
+          clip: true,
         },
       ],
     };

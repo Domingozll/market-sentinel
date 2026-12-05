@@ -21,6 +21,8 @@ import type {
   TriggerMode,
   AppStatus,
   DiagnosticInfo,
+  HyperTrackerRefreshResult,
+  HyperTrackerRefreshSection,
   HyperTrackerSnapshot,
   HyperTrackerStatus,
 } from '../shared/types';
@@ -240,10 +242,10 @@ export const api = {
     request<{ snapshot: HyperTrackerSnapshot | null; status: HyperTrackerStatus }>(
       `/api/hypertracker/snapshot?coin=${encodeURIComponent(coin)}`,
     ),
-  refreshHypertracker: (coin: string) =>
-    request<{ snapshot: HyperTrackerSnapshot; status: HyperTrackerStatus }>('/api/hypertracker/refresh', {
+  refreshHypertracker: (coin: string, section: HyperTrackerRefreshSection) =>
+    request<{ snapshot: HyperTrackerSnapshot; status: HyperTrackerStatus; result: HyperTrackerRefreshResult }>('/api/hypertracker/refresh', {
       method: 'POST',
-      body: JSON.stringify({ coin }),
+      body: JSON.stringify({ coin, section }),
     }),
   settings: () => request<{ settings: PublicSettings }>('/api/settings'),
   saveSettings: (payload: Record<string, unknown>) =>

@@ -633,23 +633,6 @@ export interface HyperTrackerHeatmap {
   sideInferred: true;
 }
 
-export interface HyperTrackerOiCoin {
-  coin: string;
-  totalValue: number;
-  totalValueLong: number;
-  totalValueShort: number;
-  count: number;
-  countLong: number;
-  countShort: number;
-}
-
-export interface HyperTrackerOiSnapshot {
-  asOf: number;
-  fetchedAt: number;
-  totalValue: number;
-  coins: HyperTrackerOiCoin[];
-}
-
 export interface HyperTrackerOiHistoryPoint {
   time: number;
   totalPositionValue: number;
@@ -661,6 +644,7 @@ export interface HyperTrackerOiHistory {
   coin: string;
   from: number;
   to: number;
+  fetchedAt: number;
   points: HyperTrackerOiHistoryPoint[];
 }
 
@@ -675,6 +659,7 @@ export interface HyperTrackerVolumeHistory {
   interval: '1d';
   from: number;
   to: number;
+  fetchedAt: number;
   points: HyperTrackerVolumePoint[];
 }
 
@@ -688,11 +673,20 @@ export interface HyperTrackerSnapshot {
   coin: string;
   fetchedAt: number;
   state: HyperTrackerState;
+  stateCheckedAt: number | null;
   heatmap: HyperTrackerHeatmap;
-  oiOverview: HyperTrackerOiSnapshot;
   oiHistory: HyperTrackerOiHistory;
   volumeHistory: HyperTrackerVolumeHistory;
   warnings: string[];
+}
+
+export type HyperTrackerRefreshSection = 'heatmap' | 'oi';
+
+export interface HyperTrackerRefreshResult {
+  section: HyperTrackerRefreshSection;
+  apiCalls: number;
+  skipped: boolean;
+  reason: string;
 }
 
 export interface HyperTrackerStatus {

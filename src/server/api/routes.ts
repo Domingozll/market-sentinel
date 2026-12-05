@@ -906,9 +906,13 @@ export async function registerApiRoutes(app: FastifyInstance, services: ApiServi
     const raw = bodyObject(request.body ?? {});
     const coin = typeof raw.coin === 'string' && raw.coin.trim() ? raw.coin : hypertracker.getCoins()[0];
     if (!coin) return reply.code(400).send({ error: '没有可用的 HyperTracker 品种' });
+    const section = raw.section;
+    if (section !== 'heatmap' && section !== 'oi') {
+      return reply.code(400).send({ error: '刷新类型必须是 heatmap 或 oi' });
+    }
     try {
-      const snapshot = await hypertracker.refresh(coin);
-      return { snapshot, status: hypertracker.getStatus(snapshot.coin) };
+      const outcome = await hypertracker.refresh(coin, section);
+      return { snapshot: outcome.snapshot, result: outcome.result, status: hypertracker.getStatus(outcome.snapshot.coin) };
     } catch (error) {
       if (error instanceof HyperTrackerError) {
         return reply.code(error.statusCode).send({ error: error.message, status: hypertracker.getStatus(coin) });

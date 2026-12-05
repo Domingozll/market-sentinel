@@ -275,16 +275,27 @@ test.describe.serial('Market Sentinel system flow', () => {
   });
 
 
-  test('manually refreshes HyperTracker liquidation map and OI charts', async ({ page }) => {
+  test('refreshes HyperTracker heatmap and OI charts independently and reuses cache', async ({ page }) => {
     await page.goto('/liquidations', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: '清算地图' })).toBeVisible();
     await expect(page.getByText('还没有本地快照')).toBeVisible();
-    await page.getByTestId('hypertracker-refresh').click();
+    await page.getByTestId('refresh-heatmap-empty').click();
     await expect(page.getByTestId('liquidation-heatmap-chart')).toBeVisible();
+    await expect(page.getByTestId('oi-history-chart')).toHaveCount(0);
+    await page.getByTestId('refresh-oi').click();
     await expect(page.getByTestId('oi-history-chart')).toBeVisible();
+    const heatmapChart = page.getByTestId('liquidation-heatmap-chart');
+    const heatmapBox = await heatmapChart.boundingBox();
+    if (heatmapBox) {
+      await page.mouse.move(heatmapBox.x + heatmapBox.width * 0.6, heatmapBox.y + heatmapBox.height * 0.5);
+      await page.mouse.wheel(0, -300);
+      await expect(heatmapChart).toBeVisible();
+    }
     await expect(page.locator('.ht-chart-panel').filter({ hasText: '日交易量' })).toBeVisible();
     await expect(page.locator('.ht-stat-grid')).toContainText('估算清算总额');
     await expect(page.locator('.ht-meta-grid')).toContainText('HyperTracker');
+    await page.getByTestId('refresh-heatmap').click();
+    await expect(page.locator('.toast-item').last()).toContainText('缓存');
     const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
     expect(overflow.sw).toBe(overflow.iw);
   });
@@ -292,15 +303,19 @@ test.describe.serial('Market Sentinel system flow', () => {
   test.describe('mobile liquidation map', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 
-    test('keeps the six-item navigation, charts and manual refresh usable without page overflow', async ({ page }) => {
+    test('keeps the six-item navigation and independent chart controls usable without page overflow', async ({ page }) => {
       await page.goto('/liquidations', { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('heading', { name: '清算地图' })).toBeVisible();
-      if (await page.getByTestId('hypertracker-empty-refresh').isVisible().catch(() => false)) {
-        await page.getByTestId('hypertracker-empty-refresh').click();
+      if (await page.getByTestId('refresh-heatmap-empty').isVisible().catch(() => false)) {
+        await page.getByTestId('refresh-heatmap-empty').click();
+        await expect(page.getByTestId('liquidation-heatmap-chart')).toBeVisible();
+      }
+      if (!(await page.getByTestId('oi-history-chart').isVisible().catch(() => false))) {
+        await page.getByTestId('refresh-oi').click();
       }
       await expect(page.getByTestId('liquidation-heatmap-chart')).toBeVisible();
-        await expect(page.getByTestId('oi-history-chart')).toBeVisible();
-    await expect(page.locator('.ht-chart-panel').filter({ hasText: '日交易量' })).toBeVisible();
+      await expect(page.getByTestId('oi-history-chart')).toBeVisible();
+      await expect(page.locator('.ht-chart-panel').filter({ hasText: '日交易量' })).toBeVisible();
       await expect(page.getByRole('link', { name: /清算/ })).toBeVisible();
       const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
       expect(overflow.sw).toBe(overflow.iw);

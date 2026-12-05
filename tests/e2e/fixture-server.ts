@@ -67,8 +67,8 @@ const hypertrackerTransport: HyperTrackerTransport = {
     if (url.includes('/hypertracker/state/status')) {
       return Response.json({
         lastUpdate: '2026-12-05T07:30:00.000Z',
-        nextUpdate: '2026-12-05T07:58:00.000Z',
-        nextUpdateThreshold: '2026-12-05T08:04:00.000Z',
+        nextUpdate: '2099-12-05T07:58:00.000Z',
+        nextUpdateThreshold: '2099-12-05T08:04:00.000Z',
       });
     }
     if (url.includes('/exports/coins/') && url.includes('/liquidation-heatmap')) {
@@ -83,13 +83,6 @@ const hypertrackerTransport: HyperTrackerTransport = {
           { priceBinIndex: 4, priceBinStart: 68000, priceBinEnd: 69000, liquidationValue: 7_700_000, positionsCount: 210, mostImpactedSegment: 12 },
         ],
       });
-    }
-    if (url.includes('/positions/coins')) {
-      return Response.json([
-        { coin: 'BTC', totalValue: 1_200_000_000, totalValueLong: 600_000_000, totalValueShort: 600_000_000, count: 23000, countLong: 12000, countShort: 11000 },
-        { coin: 'ETH', totalValue: 700_000_000, totalValueLong: 350_000_000, totalValueShort: 350_000_000, count: 14000, countLong: 7000, countShort: 7000 },
-        { coin: 'SOL', totalValue: 250_000_000, totalValueLong: 125_000_000, totalValueShort: 125_000_000, count: 8000, countLong: 4200, countShort: 3800 },
-      ]);
     }
     if (url.includes('/position-metrics/coin/')) {
       return Response.json({

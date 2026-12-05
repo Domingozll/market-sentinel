@@ -26,7 +26,7 @@
 | 测试层 | 结果 |
 |---|---|
 | TypeScript 类型检查 | 通过 |
-| 单元 + 集成测试 | **32 个测试文件，172 个测试全部通过**（~2s 测试耗时） |
+| 单元 + 集成测试 | **32 个测试文件，173 个测试全部通过**（~2s 测试耗时） |
 | 浏览器 E2E | **19 个场景全部通过**（~30s） |
 | 构建 | 通过（Vite + esbuild；服务端 244 KB，主前端 1.52 MB / 494 KB gzip；KLineChart 共享懒加载 chunk 265 KB / 70 KB gzip；回放页 chunk 19 KB / 6 KB gzip） |
 | 依赖安全审计 | `npm audit`、`npm audit --omit=dev` 均为 **0 vulnerabilities** |
@@ -73,7 +73,7 @@ http://127.0.0.1:8787
 | `tests/integration/replay-async.test.ts` | 1 | 异步回放任务持久化、预估耗时、自定义区间完成/保存 |
 | `tests/integration/history.test.ts` | 8 | 本地完整复用、前缀/尾部/内部缺口增量补齐、二次复用、缺口拒绝与覆盖率 |
 | `tests/integration/pushplus.test.ts` | 7 | PushPlus payload、固定端点、成功/429/5xx/业务错误、Token 脱敏、渠道投递全链路 |
-| `tests/integration/hypertracker.test.ts` | 3 | HyperTracker 手动刷新、缓存读取、热力图/OI/日交易量归一化、未配置 503 |
+| `tests/integration/hypertracker.test.ts` | 4 | HyperTracker 分图表刷新、云端状态缓存命中、热力图/OI/日交易量归一化、未配置 503 |
 | `tests/integration/api.test.ts` | 9 | 规则 CRUD、预览、设置脱敏、CSRF、事件、Discord 投递、数据接口、试跑 |
 | `tests/integration/api-extra.test.ts` | 5 | 设置测试端点、永久失败手动重试、事件快照不可变、过滤与 404 |
 | `tests/integration/discord.test.ts` | 12 | Embed 内容、mentions 禁用、429/5xx/4xx、超时、敏感信息脱敏、outbox 重试/上限 |
@@ -256,7 +256,7 @@ E2E 同时检查浏览器 console error 与 page error，最终为 0。
 
 ## 7. 已知限制 / 未覆盖项
 
-- **HyperTracker 自动化测试使用 mock transport**：CI 不消耗真实额度；本机已用生产 Key 手动刷新一次，成功获得 333 个价格桶、364 个 OI 市场和 1,585 个 30 天历史点。真实套餐的 token 余量、后续字段变更仍需持续关注。HyperTracker 数据是约 25–30 分钟更新的估算热力图，不是实时精确仓位。
+- **HyperTracker 自动化测试使用 mock transport**：CI 不消耗真实额度；本机已用生产 Key 手动刷新一次，成功获得 334 个价格桶、1,586 个 30 天 OI 点和 31 根日交易量。真实套餐的 token 余量、后续字段变更仍需持续关注。HyperTracker 数据是约 25–30 分钟更新的估算热力图，不是实时精确仓位。
 - **没有向真实 Discord 频道或微信 PushPlus 发送消息**：测试使用受控 HTTP transport 验证完整 outbox 与通知交互，避免使用/泄露真实凭据。用户需要在 UI 中配置自己的 Webhook / PushPlus Token 并点击“发送测试消息”。
 - **专业图表 v1.0 未接真实订单簿 / OKX 强平 / 链上清算**：原因和数据口径见 README 与设计文档，避免把 OKX 强平或第三方估算热力图误标为“链上清算”。
 - **没有进行 24 小时壁钟连续运行**：进行了 864 根 5m K 线（3 天）的加速回放、WebSocket 断线重连测试和真实容器短时运行；长时间网络/系统休眠行为仍需在真实使用中观察。

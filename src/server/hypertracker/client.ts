@@ -1,10 +1,8 @@
 import type {
   HyperTrackerHeatmap,
   HyperTrackerHeatmapBin,
-  HyperTrackerOiCoin,
   HyperTrackerOiHistory,
   HyperTrackerOiHistoryPoint,
-  HyperTrackerOiSnapshot,
   HyperTrackerSnapshot,
   HyperTrackerVolumeHistory,
   HyperTrackerVolumePoint,
@@ -74,22 +72,6 @@ function normalizeHeatmapBin(raw: unknown): HyperTrackerHeatmapBin | null {
   };
 }
 
-function normalizeOiCoin(raw: unknown): HyperTrackerOiCoin | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const item = raw as Record<string, unknown>;
-  const coin = typeof item.coin === 'string' ? item.coin.trim().toUpperCase() : '';
-  if (!coin) return null;
-  return {
-    coin,
-    totalValue: Math.max(0, num(item.totalValue, 0)),
-    totalValueLong: Math.max(0, num(item.totalValueLong, 0)),
-    totalValueShort: Math.max(0, num(item.totalValueShort, 0)),
-    count: Math.max(0, Math.trunc(num(item.count, 0))),
-    countLong: Math.max(0, Math.trunc(num(item.countLong, 0))),
-    countShort: Math.max(0, Math.trunc(num(item.countShort, 0))),
-  };
-}
-
 function normalizeOiPoint(raw: unknown): HyperTrackerOiHistoryPoint | null {
   if (!raw || typeof raw !== 'object') return null;
   const item = raw as Record<string, unknown>;
@@ -149,39 +131,7 @@ export class HyperTrackerClient {
     return Boolean(this.apiKey);
   }
 
-  async fetchSnapshot(coin: string): Promise<HyperTrackerSnapshot> {
-    if (!this.configured) throw new HyperTrackerError('HyperTracker API Key 未配置', 503);
-    const normalized = coin.toUpperCase();
-    const fetchedAt = Date.now();
-    const [state, markPx] = await Promise.all([
-      this.fetchState(),
-      this.fetchMarkPrice(normalized),
-    ]);
-    const [heatmap, oiOverview, oiHistory, volumeHistory] = await Promise.all([
-      this.fetchHeatmap(normalized, markPx, fetchedAt, state),
-      this.fetchOiOverview(fetchedAt),
-      this.fetchOiHistory(normalized, fetchedAt),
-      this.fetchVolumeHistory(normalized, fetchedAt),
-    ]);
-    const warnings: string[] = [
-      'HyperTracker 清算热力图是估算数据，快照约每 25–30 分钟更新一次。',
-      '热力图价格桶没有直接提供多空方向；页面按当前标记价将下方桶归为多头、上方桶归为空头。',
-    ];
-    if (!oiHistory.points.length) warnings.push('选定币种没有可用的 OI 历史快照。');
-    if (!volumeHistory.points.length) warnings.push('Hyperliquid 没有返回可用的日交易量历史。');
-    return {
-      coin: normalized,
-      fetchedAt,
-      state,
-      heatmap,
-      oiOverview,
-      oiHistory,
-      volumeHistory,
-      warnings,
-    };
-  }
-
-  private async fetchState(): Promise<HyperTrackerState> {
+  async fetchState(): Promise<HyperTrackerState> {
     try {
       const body = await this.getJson('/api/external/hypertracker/state/status');
       if (!body || typeof body !== 'object') return { lastUpdate: null, nextUpdate: null, nextUpdateThreshold: null };
@@ -196,7 +146,7 @@ export class HyperTrackerClient {
     }
   }
 
-  private async fetchMarkPrice(coin: string): Promise<number> {
+  async fetchMarkPrice(coin: string): Promise<number> {
     this.network.updateProxy(this.getProxy());
     const response = await this.transport.fetch(HYPERLIQUID_INFO_URL, {
       method: 'POST',
@@ -213,7 +163,7 @@ export class HyperTrackerClient {
     return value;
   }
 
-  private async fetchHeatmap(
+  async fetchHeatmap(
     coin: string,
     markPx: number,
     fetchedAt: number,
@@ -257,27 +207,7 @@ export class HyperTrackerClient {
     };
   }
 
-  private async fetchOiOverview(fetchedAt: number): Promise<HyperTrackerOiSnapshot> {
-    const body = await this.getJson('/api/external/positions/coins');
-    const rows = Array.isArray(body)
-      ? body
-      : body && typeof body === 'object' && Array.isArray((body as Record<string, unknown>).data)
-        ? (body as Record<string, unknown>).data as unknown[]
-        : null;
-    if (!rows) throw new HyperTrackerError('HyperTracker OI 快照格式不合法');
-    const coins = rows
-      .map(normalizeOiCoin)
-      .filter((coin): coin is HyperTrackerOiCoin => Boolean(coin))
-      .sort((a, b) => b.totalValue - a.totalValue);
-    return {
-      asOf: fetchedAt,
-      fetchedAt,
-      totalValue: coins.reduce((sum, coin) => sum + coin.totalValue, 0),
-      coins,
-    };
-  }
-
-  private async fetchOiHistory(coin: string, now: number): Promise<HyperTrackerOiHistory> {
+  async fetchOiHistory(coin: string, now: number): Promise<HyperTrackerOiHistory> {
     const from = now - HISTORY_DAYS * 86_400_000;
     const points: HyperTrackerOiHistoryPoint[] = [];
     const seen = new Set<number>();
@@ -309,10 +239,10 @@ export class HyperTrackerClient {
       if (!cursor) break;
     }
     points.sort((a, b) => a.time - b.time);
-    return { coin, from, to: now, points };
+    return { coin, from, to: now, fetchedAt: now, points };
   }
 
-  private async fetchVolumeHistory(coin: string, now: number): Promise<HyperTrackerVolumeHistory> {
+  async fetchVolumeHistory(coin: string, now: number): Promise<HyperTrackerVolumeHistory> {
     const from = now - HISTORY_DAYS * 86_400_000;
     try {
       this.network.updateProxy(this.getProxy());
@@ -344,9 +274,9 @@ export class HyperTrackerClient {
         })
         .filter((point): point is HyperTrackerVolumePoint => Boolean(point))
         .sort((a, b) => a.time - b.time);
-      return { coin, interval: '1d', from, to: now, points };
+      return { coin, interval: '1d', from, to: now, fetchedAt: now, points };
     } catch {
-      return { coin, interval: '1d', from, to: now, points: [] };
+      return { coin, interval: '1d', from, to: now, fetchedAt: now, points: [] };
     }
   }
 

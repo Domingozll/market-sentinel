@@ -8,7 +8,11 @@ import {
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react';
-import type { HyperTrackerSnapshot, HyperTrackerStatus } from '../../shared/types';
+import type {
+  HyperTrackerRefreshSection,
+  HyperTrackerSnapshot,
+  HyperTrackerStatus,
+} from '../../shared/types';
 import { api } from '../api';
 import { useToast } from '../context';
 import { LiquidationHeatmapChart, OiHistoryChart } from '../components/HyperTrackerCharts';
@@ -31,7 +35,11 @@ export function LiquidationsPage() {
   const [snapshot, setSnapshot] = useState<HyperTrackerSnapshot | null>(null);
   const [coin, setCoin] = useState('BTC');
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState<Record<HyperTrackerRefreshSection, boolean>>({
+    heatmap: false,
+    oi: false,
+  });
+  const [lastSection, setLastSection] = useState<HyperTrackerRefreshSection>('heatmap');
   const [error, setError] = useState<string | null>(null);
 
   const loadCached = useCallback(async (targetCoin: string) => {
@@ -68,59 +76,57 @@ export function LiquidationsPage() {
     return () => { active = false; };
   }, [coin, loadCached]);
 
-  async function refreshNow() {
-    setRefreshing(true);
+  async function refreshSection(section: HyperTrackerRefreshSection) {
+    setLastSection(section);
+    setRefreshing((prev) => ({ ...prev, [section]: true }));
     setError(null);
     try {
-      const result = await api.refreshHypertracker(coin);
+      const result = await api.refreshHypertracker(coin, section);
       setSnapshot(result.snapshot);
       setStatus(result.status);
-      showToast('HyperTracker 清算地图已刷新并保存。', 'success');
+      const label = section === 'heatmap' ? '清算热力图' : 'OI / 成交量';
+      if (result.result.skipped) {
+        showToast(`${label}：${result.result.reason}`, 'info');
+      } else {
+        showToast(`${label}已更新，本次调用 ${result.result.apiCalls} 次接口。`, 'success');
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setError(message);
       showToast(message, 'error');
     } finally {
-      setRefreshing(false);
+      setRefreshing((prev) => ({ ...prev, [section]: false }));
     }
   }
 
   const configured = status?.configured ?? false;
+  const busy = refreshing.heatmap || refreshing.oi;
   const heatmap = snapshot?.heatmap;
   const totalLiquidation = heatmap?.totalLiquidationValue ?? 0;
+  const latestOi = snapshot?.oiHistory.points.at(-1) ?? null;
+  const hasHeatmap = Boolean(heatmap && heatmap.bins.length > 0);
+  const hasOi = Boolean(snapshot && (snapshot.oiHistory.points.length || snapshot.volumeHistory.points.length));
 
   return (
     <div className="page-wrap ht-page">
       <PageHeader
         eyebrow={<><span className="blue-dot" /> HyperTracker · Hyperliquid liquidation & OI</>}
         title="清算地图"
-        subtitle="HyperTracker 估算清算热力图与全市场 OI。页面不会自动轮询，只有点击刷新才会请求外部 API。"
+        subtitle="每个图表独立刷新；服务端会先检查 HyperTracker 云端状态，未更新时直接复用缓存，不重复调用数据接口。"
         actions={
-          <>
-            <label className="ht-coin-select">
-              <Database size={13} />
-              <select value={coin} onChange={(event) => setCoin(event.target.value)} aria-label="选择 HyperTracker 品种">
-                {(status?.coins ?? ['BTC', 'ETH']).map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => void refreshNow()}
-              disabled={!configured || refreshing}
-              data-testid="hypertracker-refresh"
-            >
-              {refreshing ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
-              {refreshing ? '拉取中…' : '手动刷新'}
-            </button>
-          </>
+          <label className="ht-coin-select">
+            <Database size={13} />
+            <select value={coin} onChange={(event) => setCoin(event.target.value)} aria-label="选择 HyperTracker 品种">
+              {(status?.coins ?? ['BTC', 'ETH']).map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
         }
       />
 
       {error ? (
         <ErrorBanner
           message={error}
-          onRetry={() => { if (configured) void refreshNow(); }}
+          onRetry={() => { if (configured && !busy) void refreshSection(lastSection); }}
         />
       ) : null}
 
@@ -140,7 +146,7 @@ export function LiquidationsPage() {
               <span>页面可选品种</span>
             </div>
             <div className="panel-sub" style={{ marginTop: 10 }}>
-              HyperTracker 热力图快照约每 25–30 分钟更新；多次点击手动刷新会消耗对应 API 额度。
+              HyperTracker 热力图及 OI 快照约每 25–30 分钟更新；每个图表会单独检查更新时间并复用缓存。
             </div>
           </div>
         </section>
@@ -151,40 +157,45 @@ export function LiquidationsPage() {
           <div className="ht-empty-icon"><Database size={20} /></div>
           <div className="panel-title">还没有本地快照</div>
           <div className="panel-sub">
-            本模块只在手动刷新时请求 HyperTracker。点击右上角“手动刷新”拉取{coin}的清算热力图、
-            全市场 OI 快照和 {coin} 的 OI 历史。
+            两个图表分别拉取数据。首次可只加载清算热力图，或只加载 OI / 成交量；后续各自刷新，不会互相调用接口。
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void refreshNow()} disabled={refreshing} data-testid="hypertracker-empty-refresh">
-            {refreshing ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
-            拉取第一份快照
-          </button>
+          <div className="ht-empty-actions">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void refreshSection('heatmap')} disabled={busy} data-testid="refresh-heatmap-empty">
+              {refreshing.heatmap ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
+              拉取清算热力图
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void refreshSection('oi')} disabled={busy} data-testid="refresh-oi-empty">
+              {refreshing.oi ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
+              拉取 OI / 成交量
+            </button>
+          </div>
         </section>
       ) : null}
 
       {loading ? <div className="ht-loading"><Loader2 size={16} className="spin" /> 正在读取本地 HyperTracker 快照…</div> : null}
 
-      {snapshot && heatmap ? (
+      {snapshot ? (
         <>
           <div className="ht-stat-grid">
             <div className="ht-stat">
               <div className="ht-stat-label">当前标记价</div>
-              <div className="ht-stat-value">{formatPrice(heatmap.markPx)}</div>
+              <div className="ht-stat-value">{heatmap && heatmap.markPx > 0 ? formatPrice(heatmap.markPx) : '—'}</div>
               <div className="ht-stat-foot">{snapshot.coin} · Hyperliquid mark</div>
             </div>
             <div className="ht-stat liquidation">
               <div className="ht-stat-label">估算清算总额</div>
-              <div className="ht-stat-value">{formatCompact(totalLiquidation)}<small>USD</small></div>
-              <div className="ht-stat-foot">HyperTracker 估算 · {heatmap.bins.length} 个价格桶</div>
+              <div className="ht-stat-value">{hasHeatmap ? formatCompact(totalLiquidation) : '—'}<small>USD</small></div>
+              <div className="ht-stat-foot">HyperTracker 估算 · {heatmap?.bins.length ?? 0} 个价格桶</div>
             </div>
             <div className="ht-stat oi">
-              <div className="ht-stat-label">全市场 OI</div>
-              <div className="ht-stat-value">{formatCompact(snapshot.oiOverview.totalValue)}<small>USD</small></div>
-              <div className="ht-stat-foot">{snapshot.oiOverview.coins.length} 个市场 · 当前快照</div>
+              <div className="ht-stat-label">当前 {snapshot.coin} OI</div>
+              <div className="ht-stat-value">{latestOi ? formatCompact(latestOi.totalPositionValue) : '—'}<small>USD</small></div>
+              <div className="ht-stat-foot">{latestOi ? `最新 OI 快照 ${formatDateTime(latestOi.time)}` : '尚未拉取 OI 历史'}</div>
             </div>
             <div className="ht-stat">
               <div className="ht-stat-label">索引仓位</div>
-              <div className="ht-stat-value">{heatmap.totalPositions}<small>个</small></div>
-              <div className="ht-stat-foot">最后拉取 {formatDateTime(snapshot.fetchedAt)}</div>
+              <div className="ht-stat-value">{hasHeatmap ? heatmap?.totalPositions : '—'}<small>个</small></div>
+              <div className="ht-stat-foot">{hasHeatmap ? `热力图拉取 ${formatDateTime(heatmap?.fetchedAt)}` : '尚未拉取热力图'}</div>
             </div>
           </div>
 
@@ -194,20 +205,38 @@ export function LiquidationsPage() {
                 <div className="panel-title"><Flame size={14} /> {snapshot.coin} 清算热力图</div>
                 <div className="panel-sub">
                   HyperTracker 估算 · 状态更新 {stateLabel(snapshot)} · 下次预计 {nextLabel(snapshot)}
+                  {hasHeatmap ? ` · 本地拉取 ${formatDateTime(heatmap?.fetchedAt)}` : ''}
                 </div>
               </div>
               <div className="ht-head-badges">
                 <StatusPill tone="warn">估算数据</StatusPill>
-                <StatusPill tone="info">手动刷新</StatusPill>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void refreshSection('heatmap')}
+                  disabled={!configured || busy}
+                  data-testid="refresh-heatmap"
+                >
+                  {refreshing.heatmap ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
+                  {refreshing.heatmap ? '检查中…' : '刷新热力图'}
+                </button>
               </div>
             </div>
             <div className="ht-chart-body">
-              <LiquidationHeatmapChart heatmap={heatmap} />
-              <div className="ht-chart-note">
-                <Info size={12} />
-                热力图价格桶不直接提供多空方向；页面按当前标记价把下方桶归为多头、上方桶归为空头。
-                缩放/拖动可用鼠标滚轮、拖拽或下方滑块。
-              </div>
+              {hasHeatmap && heatmap ? (
+                <>
+                  <LiquidationHeatmapChart heatmap={heatmap} />
+                  <div className="ht-chart-note">
+                    <Info size={12} />
+                    纵向柱表示每个价格桶的估算清算量；多空累计面积以当前标记价为界向两侧累计。
+                    缩放/拖动可用鼠标滚轮、拖拽或下方滑块。
+                  </div>
+                </>
+              ) : (
+                <div className="ht-chart-empty">
+                  尚未拉取 {snapshot.coin} 清算热力图。点击右上角“刷新热力图”单独加载，不会调用 OI 接口。
+                </div>
+              )}
             </div>
           </section>
 
@@ -215,37 +244,53 @@ export function LiquidationsPage() {
             <div className="panel-head">
               <div>
                 <div className="panel-title"><Activity size={14} /> {snapshot.coin} OI 与日交易量</div>
-                <div className="panel-sub">HyperTracker position metrics · Hyperliquid 1D 日交易量 · 最近 30 天 · 可缩放拖动</div>
+                <div className="panel-sub">
+                  HyperTracker position metrics · Hyperliquid 1D 日交易量 · 最近 30 天
+                  {snapshot.oiHistory.fetchedAt ? ` · 本地 OI 拉取 ${formatDateTime(snapshot.oiHistory.fetchedAt)}` : ''}
+                </div>
               </div>
               <div className="ht-head-badges">
                 <StatusPill tone={snapshot.oiHistory.points.length ? 'success' : 'warn'}>
                   {snapshot.oiHistory.points.length ? `${snapshot.oiHistory.points.length} 个 OI 快照` : '无 OI'}
                 </StatusPill>
-                <StatusPill tone={snapshot.volumeHistory.points.length ? 'success' : 'warn'}>
-                  {snapshot.volumeHistory.points.length ? `${snapshot.volumeHistory.points.length} 根日线` : '无成交量'}
-                </StatusPill>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void refreshSection('oi')}
+                  disabled={!configured || busy}
+                  data-testid="refresh-oi"
+                >
+                  {refreshing.oi ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
+                  {refreshing.oi ? '检查中…' : '刷新 OI / 成交量'}
+                </button>
               </div>
             </div>
             <div className="ht-chart-body">
-              {snapshot.oiHistory.points.length || snapshot.volumeHistory.points.length
-                ? <OiHistoryChart history={snapshot.oiHistory} volume={snapshot.volumeHistory} />
-                : <div className="ht-chart-empty">HyperTracker / Hyperliquid 暂未返回 OI 或成交量历史。</div>}
+              {hasOi ? (
+                <OiHistoryChart history={snapshot.oiHistory} volume={snapshot.volumeHistory} />
+              ) : (
+                <div className="ht-chart-empty">
+                  尚未拉取 OI / 成交量。点击右上角“刷新 OI / 成交量”单独加载，不会调用清算热力图接口。
+                </div>
+              )}
             </div>
           </section>
 
           <section className="panel ht-meta">
             <div className="panel-head">
               <div>
-                <div className="panel-title">数据来源与状态</div>
-                <div className="panel-sub">手动刷新后缓存到本机 SQLite；页面重新打开不请求外部 API。</div>
+                <div className="panel-title">数据来源与刷新状态</div>
+                <div className="panel-sub">每个图表独立判断缓存；页面重新打开不请求外部 API。</div>
               </div>
               <StatusPill tone="success">已缓存</StatusPill>
             </div>
             <div className="ht-meta-grid">
-              <div><span>Provider</span><b>HyperTracker</b></div>
-              <div><span>快照拉取</span><b>{formatDateTime(snapshot.fetchedAt)}</b></div>
+              <div><span>Provider</span><b>HyperTracker / Hyperliquid</b></div>
               <div><span>HyperTracker 状态更新</span><b>{stateLabel(snapshot)}</b></div>
               <div><span>预计下次更新</span><b>{nextLabel(snapshot)}</b></div>
+              <div><span>热力图拉取</span><b>{formatDateTime(heatmap?.fetchedAt)}</b></div>
+              <div><span>OI 拉取</span><b>{formatDateTime(snapshot.oiHistory.fetchedAt)}</b></div>
+              <div><span>成交量拉取</span><b>{formatDateTime(snapshot.volumeHistory.fetchedAt)}</b></div>
               <div><span>OI 历史范围</span><b>{formatDateTime(snapshot.oiHistory.from)} → {formatDateTime(snapshot.oiHistory.to)}</b></div>
               <div><span>成交量范围</span><b>{formatDateTime(snapshot.volumeHistory.from)} → {formatDateTime(snapshot.volumeHistory.to)} · 1D</b></div>
               <div><span>数据性质</span><b>HyperTracker 估算热力图 / Hyperliquid 日成交量</b></div>
@@ -258,7 +303,7 @@ export function LiquidationsPage() {
           </section>
 
           <div className="page-foot">
-            <span>HyperTracker · 手动刷新 · 25–30 分钟状态更新</span>
+            <span>HyperTracker · 分图表刷新 · 云端未更新时复用缓存</span>
             <span>缩放/拖动图表查看价格桶与 OI 区间</span>
           </div>
         </>
