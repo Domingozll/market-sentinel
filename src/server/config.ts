@@ -55,8 +55,8 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     hypertrackerApiKey: env('HYPERTRACKER_API_KEY'),
     hypertrackerBaseUrl: env('HYPERTRACKER_BASE_URL', 'https://ht-api.coinmarketman.com'),
     hypertrackerCoins: (() => {
-      const coins = env('HYPERTRACKER_COINS', 'BTC,ETH').split(',').map((coin) => coin.trim().toUpperCase()).filter(Boolean);
-      return coins.length ? coins : ['BTC', 'ETH'];
+      const coins = env('HYPERTRACKER_COINS', 'ETH,SOL,BTC').split(',').map((coin) => coin.trim().toUpperCase()).filter(Boolean);
+      return coins.length ? coins : ['ETH', 'SOL', 'BTC'];
     })(),
     logLevel: env('LOG_LEVEL', 'info'),
     timezone: env('TZ', 'Asia/Shanghai'),

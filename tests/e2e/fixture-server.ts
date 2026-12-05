@@ -104,7 +104,7 @@ const hypertrackerTransport: HyperTrackerTransport = {
           { t: 1796086400000, c: 61000, v: 1200, n: 6200 },
         ]);
       }
-      return Response.json({ BTC: '60000', ETH: '3000' });
+      return Response.json({ BTC: '60000', ETH: '3000', SOL: '150' });
     }
     if (url.includes('/hypertracker/state/status')) {
       return Response.json({
@@ -114,16 +114,20 @@ const hypertrackerTransport: HyperTrackerTransport = {
       });
     }
     if (url.includes('/exports/coins/') && url.includes('/liquidation-heatmap')) {
+      const coin = /\/exports\/coins\/([^/]+)\/liquidation-heatmap/.exec(url)?.[1]?.toUpperCase() ?? 'ETH';
+      const mark = coin === 'BTC' ? 60000 : coin === 'SOL' ? 150 : 3000;
+      const starts = [-0.25, -0.12, 0.02, 0.13, 0.25].map((offset) => Number((mark * (1 + offset)).toFixed(2)));
       return Response.json({
-        coin: 'BTC',
+        coin,
         createdAt: '2026-12-05T07:30:00.000Z',
-        heatmap: [
-          { priceBinIndex: 0, priceBinStart: 48000, priceBinEnd: 49000, liquidationValue: 3_200_000, positionsCount: 120, mostImpactedSegment: 4 },
-          { priceBinIndex: 1, priceBinStart: 49000, priceBinEnd: 50000, liquidationValue: 5_800_000, positionsCount: 180, mostImpactedSegment: 7 },
-          { priceBinIndex: 2, priceBinStart: 55000, priceBinEnd: 56000, liquidationValue: 2_400_000, positionsCount: 70, mostImpactedSegment: 3 },
-          { priceBinIndex: 3, priceBinStart: 62000, priceBinEnd: 63000, liquidationValue: 4_100_000, positionsCount: 95, mostImpactedSegment: 8 },
-          { priceBinIndex: 4, priceBinStart: 68000, priceBinEnd: 69000, liquidationValue: 7_700_000, positionsCount: 210, mostImpactedSegment: 12 },
-        ],
+        heatmap: starts.map((start, index) => ({
+          priceBinIndex: index,
+          priceBinStart: start,
+          priceBinEnd: Number((start + mark * 0.015).toFixed(2)),
+          liquidationValue: (index + 1) * 1_300_000,
+          positionsCount: (index + 1) * 80,
+          mostImpactedSegment: index + 3,
+        })),
       });
     }
     if (url.includes('/position-metrics/coin/')) {

@@ -35,7 +35,7 @@ export function LiquidationsPage() {
   const { showToast } = useToast();
   const [status, setStatus] = useState<HyperTrackerStatus | null>(null);
   const [snapshot, setSnapshot] = useState<HyperTrackerSnapshot | null>(null);
-  const [coin, setCoin] = useState('BTC');
+  const [coin, setCoin] = useState('ETH');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState<Record<HyperTrackerRefreshSection, boolean>>({
     heatmap: false,
@@ -120,7 +120,7 @@ export function LiquidationsPage() {
           <label className="ht-coin-select">
             <Database size={13} />
             <select value={coin} onChange={(event) => setCoin(event.target.value)} aria-label="选择 HyperTracker 品种">
-              {(status?.coins ?? ['BTC', 'ETH']).map((item) => <option key={item} value={item}>{item}</option>)}
+              {(status?.coins ?? ['ETH', 'SOL', 'BTC']).map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
         }
@@ -145,7 +145,7 @@ export function LiquidationsPage() {
             <div className="ht-env-list">
               <code>HYPERTRACKER_API_KEY=...</code>
               <span>服务端 Bearer Token</span>
-              <code>HYPERTRACKER_COINS=BTC,ETH</code>
+              <code>HYPERTRACKER_COINS=ETH,SOL,BTC</code>
               <span>页面可选品种</span>
             </div>
             <div className="panel-sub" style={{ marginTop: 10 }}>

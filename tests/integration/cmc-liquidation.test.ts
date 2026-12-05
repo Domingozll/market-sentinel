@@ -54,7 +54,7 @@ describe('CMC liquidation map module', () => {
     });
     expect(initial.statusCode).toBe(200);
     expect(initial.body.snapshot).toBeNull();
-    expect(initial.body.status).toMatchObject({ supported: true, hasSnapshot: false });
+    expect(initial.body.status).toMatchObject({ supported: true, hasSnapshot: false, coins: ['ETH', 'SOL', 'BTC'] });
     expect(calls).toBe(0);
 
     const refreshed = await jsonRequest(runtime.runtime, {

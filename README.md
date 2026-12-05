@@ -254,7 +254,7 @@ HyperTracker 状态约每 **25–30 分钟**更新一次，热力图是估算数
 ```bash
 HYPERTRACKER_API_KEY=...
 HYPERTRACKER_BASE_URL=https://ht-api.coinmarketman.com
-HYPERTRACKER_COINS=BTC,ETH
+HYPERTRACKER_COINS=ETH,SOL,BTC
 ```
 
 API Key 只由服务端读取，不会回传浏览器。没有配置 Key 时页面显示接入说明，不生成假数据。每个图表独立刷新，尽量减少 HyperTracker API 调用；免费额度、价格桶粒度和字段以 HyperTracker 文档为准。
@@ -265,7 +265,7 @@ API Key 只由服务端读取，不会回传浏览器。没有配置 Key 时页�
 
 - 数据来自 CoinMarketCap 的 Hyperliquid Exact 清算地图接口，包含真实仓位清算价、杠杆、方向、累计值和关键位。
 - 只在点击“刷新 CMC”时由服务端拉取；页面加载只读取本机 SQLite 缓存，不自动请求。
-- 当前支持 BTC、ETH；通过页面顶部品种选择器切换。
+- 当前支持 ETH、SOL、BTC；通过页面顶部品种选择器切换，默认 ETH。
 - 图表按 CMC 风格显示：
   - 按 1x–4x、5x–9x、10x–24x、25x–49x 杠杆区间分色的价格柱。
   - 多头/空头累计清算面积。
@@ -459,7 +459,7 @@ flowchart LR
 | `PUSHPLUS_TOPIC` | 空 | 可选 PushPlus 群组编码 |
 | `HYPERTRACKER_API_KEY` | 空 | HyperTracker 服务端 API Key；空=清算模块显示未配置 |
 | `HYPERTRACKER_BASE_URL` | `https://ht-api.coinmarketman.com` | HyperTracker API 基地址 |
-| `HYPERTRACKER_COINS` | `BTC,ETH` | 清算地图可选品种 |
+| `HYPERTRACKER_COINS` | `ETH,SOL,BTC` | 清算地图可选品种及顺序 |
 | `TZ` | `Asia/Shanghai` | 日志/显示时区 |
 | `LOG_LEVEL` | `info` | Fastify 日志级别 |
 

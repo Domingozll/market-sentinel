@@ -12,7 +12,7 @@ export class CmcLiquidationService {
   constructor(options: { client: CmcLiquidationClient; store: Store; coins: string[] }) {
     this.client = options.client;
     this.store = options.store;
-    this.coins = (options.coins.length ? options.coins : ['BTC', 'ETH'])
+    this.coins = (options.coins.length ? options.coins : ['ETH', 'SOL', 'BTC'])
       .map((coin) => coin.toUpperCase())
       .filter((coin, index, all) => all.indexOf(coin) === index);
   }
@@ -65,7 +65,7 @@ export class CmcLiquidationService {
     const normalized = String(coin ?? '').trim().toUpperCase();
     if (!this.coins.includes(normalized) || (strict && !CMC_BASE_IDS[normalized])) {
       if (strict) {
-        throw new CmcLiquidationError(`CMC 清算地图暂不支持 ${normalized || '空'}，当前支持 BTC、ETH`, 400);
+        throw new CmcLiquidationError(`CMC 清算地图暂不支持 ${normalized || '空'}，当前支持 BTC、ETH、SOL`, 400);
       }
     }
     return normalized;

@@ -122,7 +122,7 @@ export function CmcLiquidationModule({ coin }: { coin: string }) {
       {loading ? <div className="ht-loading"><Loader2 size={16} className="spin" /> 正在读取 CMC 本地快照…</div> : null}
 
       {!loading && !supported ? (
-        <div className="ht-chart-empty">CMC 清算地图当前仅支持 BTC、ETH。</div>
+        <div className="ht-chart-empty">CMC 清算地图当前仅支持 BTC、ETH、SOL。</div>
       ) : null}
 
       {!loading && supported && !map ? (

@@ -8,7 +8,7 @@ import type { NetworkContext } from '../network';
 export const CMC_LIQUIDATION_BASE_URL = 'https://api.coinmarketcap.com';
 export const CMC_HYPERLIQUID_EXCHANGE_ID = 8112;
 export const CMC_USD_CONVERT_ID = 2781;
-export const CMC_BASE_IDS: Record<string, number> = { BTC: 1, ETH: 1027 };
+export const CMC_BASE_IDS: Record<string, number> = { BTC: 1, ETH: 1027, SOL: 5426 };
 const REQUEST_TIMEOUT_MS = 25_000;
 
 export class CmcLiquidationError extends Error {
@@ -91,7 +91,7 @@ export class CmcLiquidationClient {
     const normalized = coin.trim().toUpperCase();
     const baseId = CMC_BASE_IDS[normalized];
     if (!baseId) {
-      throw new CmcLiquidationError(`CMC 清算地图暂不支持 ${normalized || '空'}，当前支持 BTC、ETH`, 400);
+      throw new CmcLiquidationError(`CMC 清算地图暂不支持 ${normalized || '空'}，当前支持 BTC、ETH、SOL`, 400);
     }
     const fetchedAt = Date.now();
     const url = new URL('/data-api/v3/liquidations/map/latest', this.baseUrl);

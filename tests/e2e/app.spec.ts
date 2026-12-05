@@ -279,6 +279,8 @@ test.describe.serial('Market Sentinel system flow', () => {
     await page.goto('/liquidations', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: '清算地图' })).toBeVisible();
     await expect(page.getByText('还没有本地快照')).toBeVisible();
+    await expect(page.locator('.ht-coin-select select')).toHaveValue('ETH');
+    await expect(page.locator('.ht-coin-select option')).toHaveText(['ETH', 'SOL', 'BTC']);
     await page.getByTestId('refresh-heatmap-empty').click();
     await expect(page.getByTestId('liquidation-heatmap-chart')).toBeVisible();
     await expect(page.getByTestId('oi-history-chart')).toHaveCount(0);

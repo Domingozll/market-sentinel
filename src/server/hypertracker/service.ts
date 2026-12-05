@@ -29,7 +29,7 @@ export class HyperTrackerService {
   constructor(options: { client: HyperTrackerClient; store: Store; coins: string[] }) {
     this.client = options.client;
     this.store = options.store;
-    this.coins = (options.coins.length ? options.coins : ['BTC', 'ETH'])
+    this.coins = (options.coins.length ? options.coins : ['ETH', 'SOL', 'BTC'])
       .map((coin) => coin.toUpperCase())
       .filter((coin, index, all) => all.indexOf(coin) === index);
   }
