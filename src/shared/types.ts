@@ -664,6 +664,20 @@ export interface HyperTrackerOiHistory {
   points: HyperTrackerOiHistoryPoint[];
 }
 
+export interface HyperTrackerVolumePoint {
+  time: number;
+  volumeQuote: number;
+  tradeCount: number;
+}
+
+export interface HyperTrackerVolumeHistory {
+  coin: string;
+  interval: '1d';
+  from: number;
+  to: number;
+  points: HyperTrackerVolumePoint[];
+}
+
 export interface HyperTrackerState {
   lastUpdate: string | null;
   nextUpdate: string | null;
@@ -677,6 +691,7 @@ export interface HyperTrackerSnapshot {
   heatmap: HyperTrackerHeatmap;
   oiOverview: HyperTrackerOiSnapshot;
   oiHistory: HyperTrackerOiHistory;
+  volumeHistory: HyperTrackerVolumeHistory;
   warnings: string[];
 }
 

@@ -6,9 +6,16 @@ let runtime: TestRuntime | null = null;
 let calls = 0;
 
 const transport: HyperTrackerTransport = {
-  async fetch(url) {
+  async fetch(url, init) {
     calls++;
     if (url.includes('api.hyperliquid.xyz/info')) {
+      const body = init.body ? JSON.parse(String(init.body)) as { type?: string } : {};
+      if (body.type === 'candleSnapshot') {
+        return Response.json([
+          { t: 1796000000000, c: 60000, v: 1000, n: 5000 },
+          { t: 1796086400000, c: 61000, v: 1200, n: 6200 },
+        ]);
+      }
       return Response.json({ BTC: '60000', ETH: '3000' });
     }
     if (url.includes('/api/external/hypertracker/state/status')) {
@@ -84,6 +91,8 @@ describe('HyperTracker API module', () => {
     expect(refreshed.body.snapshot.heatmap.totalLiquidationValue).toBe(20_800_000);
     expect(refreshed.body.snapshot.oiOverview.totalValue).toBe(2_150_000_000);
     expect(refreshed.body.snapshot.oiHistory.points).toHaveLength(2);
+    expect(refreshed.body.snapshot.volumeHistory.points).toHaveLength(2);
+    expect(refreshed.body.snapshot.volumeHistory.points[0].volumeQuote).toBe(60_000_000);
     expect(refreshed.body.snapshot.state.lastUpdate).toBe('2026-12-05T07:30:00.000Z');
 
     const cached = await jsonRequest(runtime.runtime, {

@@ -281,8 +281,8 @@ test.describe.serial('Market Sentinel system flow', () => {
     await expect(page.getByText('还没有本地快照')).toBeVisible();
     await page.getByTestId('hypertracker-refresh').click();
     await expect(page.getByTestId('liquidation-heatmap-chart')).toBeVisible();
-    await expect(page.getByTestId('oi-overview-chart')).toBeVisible();
     await expect(page.getByTestId('oi-history-chart')).toBeVisible();
+    await expect(page.locator('.ht-chart-panel').filter({ hasText: '日交易量' })).toBeVisible();
     await expect(page.locator('.ht-stat-grid')).toContainText('估算清算总额');
     await expect(page.locator('.ht-meta-grid')).toContainText('HyperTracker');
     const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
@@ -299,8 +299,8 @@ test.describe.serial('Market Sentinel system flow', () => {
         await page.getByTestId('hypertracker-empty-refresh').click();
       }
       await expect(page.getByTestId('liquidation-heatmap-chart')).toBeVisible();
-      await expect(page.getByTestId('oi-overview-chart')).toBeVisible();
-      await expect(page.getByTestId('oi-history-chart')).toBeVisible();
+        await expect(page.getByTestId('oi-history-chart')).toBeVisible();
+    await expect(page.locator('.ht-chart-panel').filter({ hasText: '日交易量' })).toBeVisible();
       await expect(page.getByRole('link', { name: /清算/ })).toBeVisible();
       const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
       expect(overflow.sw).toBe(overflow.iw);

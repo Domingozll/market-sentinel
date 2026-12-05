@@ -73,7 +73,7 @@ http://127.0.0.1:8787
 | `tests/integration/replay-async.test.ts` | 1 | 异步回放任务持久化、预估耗时、自定义区间完成/保存 |
 | `tests/integration/history.test.ts` | 8 | 本地完整复用、前缀/尾部/内部缺口增量补齐、二次复用、缺口拒绝与覆盖率 |
 | `tests/integration/pushplus.test.ts` | 7 | PushPlus payload、固定端点、成功/429/5xx/业务错误、Token 脱敏、渠道投递全链路 |
-| `tests/integration/hypertracker.test.ts` | 3 | HyperTracker 手动刷新、缓存读取、OI/热力图归一化、未配置 503 |
+| `tests/integration/hypertracker.test.ts` | 3 | HyperTracker 手动刷新、缓存读取、热力图/OI/日交易量归一化、未配置 503 |
 | `tests/integration/api.test.ts` | 9 | 规则 CRUD、预览、设置脱敏、CSRF、事件、Discord 投递、数据接口、试跑 |
 | `tests/integration/api-extra.test.ts` | 5 | 设置测试端点、永久失败手动重试、事件快照不可变、过滤与 404 |
 | `tests/integration/discord.test.ts` | 12 | Embed 内容、mentions 禁用、429/5xx/4xx、超时、敏感信息脱敏、outbox 重试/上限 |

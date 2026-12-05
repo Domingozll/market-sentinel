@@ -11,11 +11,7 @@ import {
 import type { HyperTrackerSnapshot, HyperTrackerStatus } from '../../shared/types';
 import { api } from '../api';
 import { useToast } from '../context';
-import {
-  LiquidationHeatmapChart,
-  OiHistoryChart,
-  OiOverviewChart,
-} from '../components/HyperTrackerCharts';
+import { LiquidationHeatmapChart, OiHistoryChart } from '../components/HyperTrackerCharts';
 import { ErrorBanner, PageHeader, StatusPill } from '../components/ui';
 import { formatCompact, formatDateTime, formatPrice } from '../lib/format';
 
@@ -215,37 +211,27 @@ export function LiquidationsPage() {
             </div>
           </section>
 
-          <div className="ht-oi-grid">
-            <section className="panel ht-chart-panel">
-              <div className="panel-head">
-                <div>
-                  <div className="panel-title"><Activity size={14} /> 全市场 OI 分布</div>
-                  <div className="panel-sub">当前 Hyperliquid 全市场未平仓名义价值，按币种排序 · 显示前 30</div>
-                </div>
-                <StatusPill tone="info">当前快照</StatusPill>
+          <section className="panel ht-chart-panel">
+            <div className="panel-head">
+              <div>
+                <div className="panel-title"><Activity size={14} /> {snapshot.coin} OI 与日交易量</div>
+                <div className="panel-sub">HyperTracker position metrics · Hyperliquid 1D 日交易量 · 最近 30 天 · 可缩放拖动</div>
               </div>
-              <div className="ht-chart-body">
-                <OiOverviewChart overview={snapshot.oiOverview} />
-              </div>
-            </section>
-
-            <section className="panel ht-chart-panel">
-              <div className="panel-head">
-                <div>
-                  <div className="panel-title"><Activity size={14} /> {snapshot.coin} OI 历史</div>
-                  <div className="panel-sub">HyperTracker position metrics · 最近 30 天 · 可缩放拖动</div>
-                </div>
+              <div className="ht-head-badges">
                 <StatusPill tone={snapshot.oiHistory.points.length ? 'success' : 'warn'}>
-                  {snapshot.oiHistory.points.length ? `${snapshot.oiHistory.points.length} 个快照` : '无历史'}
+                  {snapshot.oiHistory.points.length ? `${snapshot.oiHistory.points.length} 个 OI 快照` : '无 OI'}
+                </StatusPill>
+                <StatusPill tone={snapshot.volumeHistory.points.length ? 'success' : 'warn'}>
+                  {snapshot.volumeHistory.points.length ? `${snapshot.volumeHistory.points.length} 根日线` : '无成交量'}
                 </StatusPill>
               </div>
-              <div className="ht-chart-body">
-                {snapshot.oiHistory.points.length
-                  ? <OiHistoryChart history={snapshot.oiHistory} />
-                  : <div className="ht-chart-empty">HyperTracker 暂未返回该币种的 OI 历史。</div>}
-              </div>
-            </section>
-          </div>
+            </div>
+            <div className="ht-chart-body">
+              {snapshot.oiHistory.points.length || snapshot.volumeHistory.points.length
+                ? <OiHistoryChart history={snapshot.oiHistory} volume={snapshot.volumeHistory} />
+                : <div className="ht-chart-empty">HyperTracker / Hyperliquid 暂未返回 OI 或成交量历史。</div>}
+            </div>
+          </section>
 
           <section className="panel ht-meta">
             <div className="panel-head">
@@ -261,7 +247,8 @@ export function LiquidationsPage() {
               <div><span>HyperTracker 状态更新</span><b>{stateLabel(snapshot)}</b></div>
               <div><span>预计下次更新</span><b>{nextLabel(snapshot)}</b></div>
               <div><span>OI 历史范围</span><b>{formatDateTime(snapshot.oiHistory.from)} → {formatDateTime(snapshot.oiHistory.to)}</b></div>
-              <div><span>数据性质</span><b>估算热力图 / 全市场聚合，不是交易所精确仓位</b></div>
+              <div><span>成交量范围</span><b>{formatDateTime(snapshot.volumeHistory.from)} → {formatDateTime(snapshot.volumeHistory.to)} · 1D</b></div>
+              <div><span>数据性质</span><b>HyperTracker 估算热力图 / Hyperliquid 日成交量</b></div>
             </div>
             <div className="ht-warnings">
               {snapshot.warnings.map((warning) => (

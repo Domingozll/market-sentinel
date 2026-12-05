@@ -101,7 +101,7 @@
 - 可按规则过滤美股非交易日（纽约时间周末 + NYSE/Nasdaq 全休市日）。
 - 行情图指标可配置：BOLL、KDJ、RSI、MACD、成交量、MA 独立开关，参数即时生效并保存在本机浏览器。
 - 专业图表工作台：OKX 全部 24 个 K 线周期（含 UTC 变体）、500 根初始历史、向左分页、SSE 实时最后一根、多 pane、指标名称/参数/当前值图例、画线、规则触发标记、Volume Profile 显隐、PC/移动端全屏。
-- HyperTracker 清算地图：直接接入 HyperTracker 清算热力图与全市场 OI，页面手动刷新并缓存本机，支持图表缩放/拖动和移动端。
+- HyperTracker 清算地图：直接接入 HyperTracker 清算热力图，纵向分桶柱叠加多空累计面积，OI 历史叠加 Hyperliquid 日交易量柱；页面手动刷新并缓存本机，支持缩放/拖动和移动端。
 - 响应式移动端布局：底部导航、双列指标卡、可滚动筛选栏、全屏事件抽屉、底部弹层和移动端指标面板。
 - 历史回放：保存后的规则可打开独立回放页，选择 24 个 K 线周期和专业图表工作台，在历史 K 线上标注触发序号，并列出时间、价格、模式与条件快照；支持 7/14/30 天或自定义日期/每日时段，不发送通知。
 - 仓位计算器：从回放信号点或清单打开，按本金、方向、杠杆、止盈止损、手续费和滑点计算单笔与批量复利收益，显示盈亏比和强平估算。
@@ -240,11 +240,11 @@ npm start
 
 访问 `/liquidations`；模块直接使用 HyperTracker API：
 
-- 清算热力图：HyperTracker `liquidation-heatmap` 导出，价格桶展示估算清算价值与仓位数量。
-- 全市场 OI：HyperTracker `positions/coins` 当前快照，展示各币种 OI 分布。
-- 币种 OI 历史：HyperTracker `position-metrics/coin/{coin}`，默认拉取最近 30 天。
+- 清算热力图：HyperTracker `liquidation-heatmap` 导出；价格桶用纵向柱展示，另叠加多头/空头累计清算面积。
+- 全市场 OI 总额：HyperTracker `positions/coins` 当前总额，仅作为摘要指标，不展示分布图。
+- 币种 OI 历史：HyperTracker `position-metrics/coin/{coin}`，默认最近 30 天，并叠加 Hyperliquid 1D 日交易量柱。
 - 手动刷新：页面不会自动轮询；只有点击“手动刷新”才请求 HyperTracker，并缓存到本机 SQLite。
-- 图表交互：ECharts `dataZoom` 支持滚轮/触控缩放、拖拽和滑块；桌面与移动端均可操作。
+- 图表交互：ECharts `dataZoom` 支持滚轮/触控缩放、拖拽和滑块；清算图为纵向价格轴，OI 图为双 Y 轴（OI / 日交易量）。
 
 HyperTracker 状态约每 **25–30 分钟**更新一次，热力图是估算数据，不是交易所逐仓位精确清算价。热力图价格桶没有直接多空字段，页面按当前 Hyperliquid 标记价把下方桶归为多头、上方桶归为空头，并在页面明确标注。
 
@@ -582,7 +582,7 @@ npm run chart:perf     # 20k K 线外部盘性能基准
 当前版本包含：
 
 - **172** 个单元/集成测试（32 个文件）
-- **19** 个浏览器 E2E 场景（含自定义异步回放、仓位计算、长名称布局、PushPlus、专业图表、HyperTracker 清算/OI、PC/移动端全屏和手机 / 平板 / 1024px 断点）
+- **19** 个浏览器 E2E 场景（含自定义异步回放、仓位计算、长名称布局、PushPlus、专业图表、HyperTracker 清算/OI/成交量、PC/移动端全屏和手机 / 平板 / 1024px 断点）
 - 加速 3 天行情回放（864 根 5m K 线）
 - OKX REST/WS 模拟服务、断线重连、Discord / PushPlus 投递与重试、历史回放/版本缓存失效/自定义时段/异步任务、本地增量补齐、负数/小数阈值、美股交易日过滤、仓位数学/复利/强平、图表分页/SSE、Volume Profile、安全静态资源、Docker 验收
 

@@ -3,7 +3,7 @@ import * as echarts from 'echarts';
 import type {
   HyperTrackerHeatmap,
   HyperTrackerOiHistory,
-  HyperTrackerOiSnapshot,
+  HyperTrackerVolumeHistory,
 } from '../../shared/types';
 import { formatCompact, formatDateTime, formatPrice } from '../lib/format';
 
@@ -26,7 +26,7 @@ function useChart(option: echarts.EChartsOption, className: string, testId: stri
   return <div ref={ref} className={className} data-testid={testId} />;
 }
 
-function baseGrid(left = 70, right = 30, bottom = 64, top = 20) {
+function grid(left = 70, right = 30, bottom = 64, top = 20) {
   return { left, right, bottom, top, containLabel: false };
 }
 
@@ -34,42 +34,58 @@ function compactAxis(value: number) {
   return formatCompact(value);
 }
 
+function nearestBinIndex(heatmap: HyperTrackerHeatmap): number {
+  const bins = heatmap.bins;
+  const containing = bins.findIndex((bin) => bin.priceBinStart <= heatmap.markPx && bin.priceBinEnd >= heatmap.markPx);
+  if (containing >= 0) return containing;
+  return bins.reduce((best, bin, index) => {
+    const bestMid = Math.abs((bins[best].priceBinStart + bins[best].priceBinEnd) / 2 - heatmap.markPx);
+    const mid = Math.abs((bin.priceBinStart + bin.priceBinEnd) / 2 - heatmap.markPx);
+    return mid < bestMid ? index : best;
+  }, 0);
+}
+
 export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeatmap }) {
   const option = useMemo<echarts.EChartsOption>(() => {
     const bins = heatmap.bins;
-    const categories = bins.map((bin) => `${formatPrice(bin.priceBinStart)}–${formatPrice(bin.priceBinEnd)}`);
-    const longValues = bins.map((bin) => {
+    const categories = bins.map((bin) => formatPrice(bin.priceBinStart));
+    const markIndex = nearestBinIndex(heatmap);
+    const longBars = bins.map((bin) => {
       const mid = (bin.priceBinStart + bin.priceBinEnd) / 2;
       return mid <= heatmap.markPx ? bin.liquidationValue : 0;
     });
-    const shortValues = bins.map((bin) => {
+    const shortBars = bins.map((bin) => {
       const mid = (bin.priceBinStart + bin.priceBinEnd) / 2;
       return mid > heatmap.markPx ? bin.liquidationValue : 0;
     });
-    const containingIndex = bins.findIndex((bin) => bin.priceBinStart <= heatmap.markPx && bin.priceBinEnd >= heatmap.markPx);
-    const markIndex = containingIndex >= 0
-      ? containingIndex
-      : bins.reduce((best, bin, index) => {
-          const bestMid = Math.abs((bins[best].priceBinStart + bins[best].priceBinEnd) / 2 - heatmap.markPx);
-          const mid = Math.abs((bin.priceBinStart + bin.priceBinEnd) / 2 - heatmap.markPx);
-          return mid < bestMid ? index : best;
-        }, 0);
-    const visibleStart = bins.findIndex((bin) => bin.priceBinEnd >= heatmap.markPx * 0.6);
-    const visibleEnd = bins.findLastIndex((bin) => bin.priceBinStart <= heatmap.markPx * 1.4);
-    const yStart = visibleStart >= 0 ? (visibleStart / Math.max(bins.length, 1)) * 100 : 0;
-    const yEnd = visibleEnd >= 0 ? ((visibleEnd + 1) / Math.max(bins.length, 1)) * 100 : 100;
+    const longCumulative: (number | null)[] = Array(bins.length).fill(null);
+    const shortCumulative: (number | null)[] = Array(bins.length).fill(null);
+    let running = 0;
+    for (let index = markIndex; index >= 0; index--) {
+      running += longBars[index];
+      longCumulative[index] = running;
+    }
+    running = 0;
+    for (let index = markIndex; index < bins.length; index++) {
+      running += shortBars[index];
+      shortCumulative[index] = running;
+    }
+    const visibleStart = bins.findIndex((bin) => bin.priceBinEnd >= heatmap.markPx * 0.55);
+    const visibleEnd = bins.findLastIndex((bin) => bin.priceBinStart <= heatmap.markPx * 1.45);
+    const xStart = visibleStart >= 0 ? (visibleStart / Math.max(bins.length, 1)) * 100 : 0;
+    const xEnd = visibleEnd >= 0 ? ((visibleEnd + 1) / Math.max(bins.length, 1)) * 100 : 100;
     return {
       backgroundColor: 'transparent',
       animation: false,
-      color: ['#ef7c6f', '#31d7c2'],
-      grid: baseGrid(78, 42, 64, 22),
+      color: ['#ef7c6f', '#31d7c2', '#ef7c6f', '#31d7c2'],
+      grid: grid(68, 68, 62, 26),
       legend: {
         top: 0,
         right: 4,
         textStyle: { color: AXIS_COLOR, fontSize: 9 },
-        itemWidth: 8,
-        itemHeight: 8,
-        data: ['多头估算', '空头估算'],
+        itemWidth: 10,
+        itemHeight: 6,
+        data: ['多头分桶', '空头分桶', '多头累计面积', '空头累计面积'],
       },
       tooltip: {
         trigger: 'axis',
@@ -79,68 +95,70 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
         textStyle: { color: '#cfe0e8', fontSize: 10 },
         formatter: (params: unknown) => {
           const list = Array.isArray(params) ? params : [params];
-          const first = list[0] as { dataIndex?: number } | undefined;
-          const bin = first?.dataIndex !== undefined ? bins[first.dataIndex] : null;
+          const index = (list[0] as { dataIndex?: number } | undefined)?.dataIndex;
+          const bin = index !== undefined ? bins[index] : null;
           if (!bin) return '';
-          const total = bin.liquidationValue;
           return [
             `<b>${formatPrice(bin.priceBinStart)} – ${formatPrice(bin.priceBinEnd)}</b>`,
-            `估算清算值：${formatCompact(total)} USD`,
+            `分桶清算值：${formatCompact(bin.liquidationValue)} USD`,
+            `多头累计：${formatCompact(longCumulative[index!] ?? 0)} USD`,
+            `空头累计：${formatCompact(shortCumulative[index!] ?? 0)} USD`,
             `仓位数量：${bin.positionsCount}`,
-            `方向：按现价推断`,
           ].join('<br/>');
         },
       },
       xAxis: {
-        type: 'value',
-        axisLabel: { color: AXIS_COLOR, fontSize: 9, formatter: compactAxis },
-        splitLine: { lineStyle: { color: GRID_LINE } },
-        axisLine: { show: false },
-      },
-      yAxis: {
         type: 'category',
         data: categories,
-        inverse: false,
         axisLabel: { color: AXIS_COLOR, fontSize: 8, interval: 'auto' },
         axisTick: { show: false },
-        axisLine: { show: false },
+        axisLine: { lineStyle: { color: '#25404a' } },
       },
+      yAxis: [
+        {
+          type: 'value',
+          name: '分桶',
+          nameTextStyle: { color: AXIS_COLOR, fontSize: 8 },
+          axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: compactAxis },
+          splitLine: { lineStyle: { color: GRID_LINE } },
+          axisLine: { show: false },
+        },
+        {
+          type: 'value',
+          name: '累计',
+          position: 'right',
+          nameTextStyle: { color: AXIS_COLOR, fontSize: 8 },
+          axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: compactAxis },
+          splitLine: { show: false },
+          axisLine: { show: false },
+        },
+      ],
       dataZoom: [
-        { type: 'inside', xAxisIndex: 0, filterMode: 'none' },
-        { type: 'inside', yAxisIndex: 0, filterMode: 'filter', start: yStart, end: yEnd },
+        { type: 'inside', xAxisIndex: 0, start: xStart, end: xEnd },
         {
           type: 'slider',
           xAxisIndex: 0,
+          start: xStart,
+          end: xEnd,
           height: 14,
-          bottom: 8,
+          bottom: 6,
           borderColor: '#223741',
           backgroundColor: '#0b151b',
           fillerColor: 'rgba(49,215,194,.12)',
           handleStyle: { color: '#31d7c2' },
           textStyle: { color: AXIS_COLOR, fontSize: 8 },
-          labelFormatter: (value: number) => formatCompact(value),
         },
-        {
-          type: 'slider',
-          yAxisIndex: 0,
-          width: 10,
-          right: 4,
-          borderColor: '#223741',
-          backgroundColor: '#0b151b',
-          fillerColor: 'rgba(49,215,194,.12)',
-          handleStyle: { color: '#31d7c2' },
-          showDetail: false,
-        },
+        { type: 'inside', yAxisIndex: [0, 1] },
       ],
       series: [
         {
-          name: '多头估算',
+          name: '多头分桶',
           type: 'bar',
-          stack: 'total',
-          barWidth: '78%',
-          data: longValues,
+          yAxisIndex: 0,
+          barMaxWidth: 14,
+          data: longBars,
           itemStyle: { color: '#ef7c6f', opacity: 0.82 },
-          markLine: bins.length && markIndex >= 0 ? {
+          markLine: bins.length ? {
             silent: true,
             symbol: 'none',
             lineStyle: { color: '#f1c56d', type: 'dashed', width: 1 },
@@ -151,16 +169,40 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
               color: '#f1c56d',
               fontSize: 8,
             },
-            data: [{ yAxis: categories[markIndex] }],
+            data: [{ xAxis: categories[markIndex] }],
           } : undefined,
         },
         {
-          name: '空头估算',
+          name: '空头分桶',
           type: 'bar',
-          stack: 'total',
-          barWidth: '78%',
-          data: shortValues,
+          yAxisIndex: 0,
+          barMaxWidth: 14,
+          data: shortBars,
           itemStyle: { color: '#31d7c2', opacity: 0.82 },
+        },
+        {
+          name: '多头累计面积',
+          type: 'line',
+          yAxisIndex: 1,
+          data: longCumulative,
+          symbol: 'none',
+          smooth: true,
+          connectNulls: false,
+          lineStyle: { width: 1.5, color: '#ef7c6f' },
+          areaStyle: { color: 'rgba(239,124,111,.18)' },
+          z: 3,
+        },
+        {
+          name: '空头累计面积',
+          type: 'line',
+          yAxisIndex: 1,
+          data: shortCumulative,
+          symbol: 'none',
+          smooth: true,
+          connectNulls: false,
+          lineStyle: { width: 1.5, color: '#31d7c2' },
+          areaStyle: { color: 'rgba(49,215,194,.16)' },
+          z: 3,
         },
       ],
     };
@@ -168,83 +210,28 @@ export function LiquidationHeatmapChart({ heatmap }: { heatmap: HyperTrackerHeat
   return useChart(option, 'ht-chart ht-liquidation-chart', 'liquidation-heatmap-chart');
 }
 
-export function OiOverviewChart({ overview }: { overview: HyperTrackerOiSnapshot }) {
-  const option = useMemo<echarts.EChartsOption>(() => {
-    const coins = overview.coins.slice(0, 30);
-    const labels = coins.map((coin) => coin.coin);
-    const values = coins.map((coin) => coin.totalValue);
-    return {
-      backgroundColor: 'transparent',
-      animation: false,
-      grid: baseGrid(72, 30, 38, 18),
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
-        backgroundColor: 'rgba(8,16,21,.96)',
-        borderColor: '#28424a',
-        textStyle: { color: '#cfe0e8', fontSize: 10 },
-        formatter: (params: unknown) => {
-          const list = Array.isArray(params) ? params : [params];
-          const item = list[0] as { dataIndex?: number } | undefined;
-          const coin = item?.dataIndex !== undefined ? coins[item.dataIndex] : null;
-          if (!coin) return '';
-          return `<b>${coin.coin}</b><br/>全市场 OI：${formatCompact(coin.totalValue)} USD<br/>多单 ${formatCompact(coin.totalValueLong)} / 空单 ${formatCompact(coin.totalValueShort)}<br/>仓位 ${coin.count}`;
-        },
-      },
-      xAxis: {
-        type: 'value',
-        axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: compactAxis },
-        splitLine: { lineStyle: { color: GRID_LINE } },
-        axisLine: { show: false },
-      },
-      yAxis: {
-        type: 'category',
-        data: labels,
-        inverse: true,
-        axisLabel: { color: AXIS_COLOR, fontSize: 9 },
-        axisTick: { show: false },
-        axisLine: { show: false },
-      },
-      dataZoom: [
-        { type: 'inside', xAxisIndex: 0, start: 0, end: 100 },
-        { type: 'inside', yAxisIndex: 0, filterMode: 'filter', start: 0, end: 100 },
-        {
-          type: 'slider',
-          xAxisIndex: 0,
-          height: 12,
-          bottom: 4,
-          borderColor: '#223741',
-          backgroundColor: '#0b151b',
-          fillerColor: 'rgba(49,215,194,.12)',
-          handleStyle: { color: '#31d7c2' },
-          textStyle: { color: AXIS_COLOR, fontSize: 8 },
-        },
-      ],
-      series: [{
-        type: 'bar',
-        data: values,
-        barWidth: '64%',
-        itemStyle: { color: '#4f9bff', opacity: 0.85, borderRadius: [0, 2, 2, 0] },
-      }],
-    };
-  }, [overview]);
-  return useChart(option, 'ht-chart ht-oi-overview-chart', 'oi-overview-chart');
-}
-
-export function OiHistoryChart({ history }: { history: HyperTrackerOiHistory }) {
+export function OiHistoryChart({
+  history,
+  volume,
+}: {
+  history: HyperTrackerOiHistory;
+  volume: HyperTrackerVolumeHistory;
+}) {
   const option = useMemo<echarts.EChartsOption>(() => {
     const points = history.points;
+    const volumePoints = volume.points;
     return {
       backgroundColor: 'transparent',
       animation: false,
-      grid: baseGrid(70, 30, 56, 18),
+      color: ['#4f9bff', '#ef7c6f', '#75a7d8'],
+      grid: grid(64, 68, 56, 26),
       legend: {
         top: 0,
         right: 4,
         textStyle: { color: AXIS_COLOR, fontSize: 9 },
         itemWidth: 10,
         itemHeight: 6,
-        data: ['总 OI', '多头 OI'],
+        data: ['总 OI', '多头 OI', '日交易量'],
       },
       tooltip: {
         trigger: 'axis',
@@ -253,9 +240,18 @@ export function OiHistoryChart({ history }: { history: HyperTrackerOiHistory }) 
         textStyle: { color: '#cfe0e8', fontSize: 10 },
         formatter: (params: unknown) => {
           const list = Array.isArray(params) ? params : [params];
-          const point = list[0]?.dataIndex !== undefined ? points[list[0].dataIndex as number] : null;
+          const first = list[0] as { dataIndex?: number } | undefined;
+          const point = first?.dataIndex !== undefined ? points[first.dataIndex] : null;
           if (!point) return '';
-          return `<b>${formatDateTime(point.time)}</b><br/>总 OI：${formatCompact(point.totalPositionValue)} USD<br/>多头 OI：${formatCompact(point.totalPositionValueLong)} USD<br/>仓位：${point.positionCount}`;
+          const volumeParam = list.find((item) => (item as { seriesName?: string }).seriesName === '日交易量') as { value?: [number, number] } | undefined;
+          const volumeValue = volumeParam?.value?.[1];
+          return [
+            `<b>${formatDateTime(point.time)}</b>`,
+            `总 OI：${formatCompact(point.totalPositionValue)} USD`,
+            `多头 OI：${formatCompact(point.totalPositionValueLong)} USD`,
+            `仓位数量：${point.positionCount}`,
+            volumeValue === undefined ? '' : `日交易量：${formatCompact(volumeValue)} USD`,
+          ].filter(Boolean).join('<br/>');
         },
       },
       xAxis: {
@@ -264,17 +260,32 @@ export function OiHistoryChart({ history }: { history: HyperTrackerOiHistory }) 
         splitLine: { lineStyle: { color: GRID_LINE } },
         axisLine: { show: false },
       },
-      yAxis: {
-        type: 'value',
-        axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: compactAxis },
-        splitLine: { lineStyle: { color: GRID_LINE } },
-        axisLine: { show: false },
-      },
+      yAxis: [
+        {
+          type: 'value',
+          name: 'OI',
+          nameTextStyle: { color: AXIS_COLOR, fontSize: 8 },
+          axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: compactAxis },
+          splitLine: { lineStyle: { color: GRID_LINE } },
+          axisLine: { show: false },
+        },
+        {
+          type: 'value',
+          name: '日交易量',
+          position: 'right',
+          nameTextStyle: { color: AXIS_COLOR, fontSize: 8 },
+          axisLabel: { color: AXIS_COLOR, fontSize: 8, formatter: compactAxis },
+          splitLine: { show: false },
+          axisLine: { show: false },
+        },
+      ],
       dataZoom: [
-        { type: 'inside', xAxisIndex: 0, filterMode: 'none', start: 0, end: 100 },
+        { type: 'inside', xAxisIndex: 0, start: 0, end: 100 },
         {
           type: 'slider',
           xAxisIndex: 0,
+          start: 0,
+          end: 100,
           height: 14,
           bottom: 6,
           borderColor: '#223741',
@@ -287,18 +298,28 @@ export function OiHistoryChart({ history }: { history: HyperTrackerOiHistory }) 
       ],
       series: [
         {
+          name: '日交易量',
+          type: 'bar',
+          yAxisIndex: 1,
+          data: volumePoints.map((point) => [point.time, point.volumeQuote]),
+          itemStyle: { color: 'rgba(117,167,216,.36)', borderRadius: [2, 2, 0, 0] },
+          barMaxWidth: 18,
+        },
+        {
           name: '总 OI',
           type: 'line',
+          yAxisIndex: 0,
           showSymbol: false,
           smooth: false,
           data: points.map((point) => [point.time, point.totalPositionValue]),
-          lineStyle: { width: 1.5, color: '#4f9bff' },
-          areaStyle: { color: 'rgba(79,155,255,.12)' },
+          lineStyle: { width: 1.6, color: '#4f9bff' },
+          areaStyle: { color: 'rgba(79,155,255,.08)' },
           itemStyle: { color: '#4f9bff' },
         },
         {
           name: '多头 OI',
           type: 'line',
+          yAxisIndex: 0,
           showSymbol: false,
           smooth: false,
           data: points.map((point) => [point.time, point.totalPositionValueLong]),
@@ -307,6 +328,6 @@ export function OiHistoryChart({ history }: { history: HyperTrackerOiHistory }) 
         },
       ],
     };
-  }, [history]);
+  }, [history, volume]);
   return useChart(option, 'ht-chart ht-oi-history-chart', 'oi-history-chart');
 }

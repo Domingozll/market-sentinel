@@ -620,6 +620,13 @@ data: {"now":...}
       "to": 1796130000000,
       "points": []
     },
+    "volumeHistory": {
+      "coin": "BTC",
+      "interval": "1d",
+      "from": 1794000000000,
+      "to": 1796130000000,
+      "points": [{ "time": 1796000000000, "volumeQuote": 123456789, "tradeCount": 12345 }]
+    },
     "warnings": []
   },
   "status": { "configured": true, "hasSnapshot": true }
@@ -643,6 +650,7 @@ data: {"now":...}
 - `/api/external/positions/coins`
 - `/api/external/position-metrics/coin/{coin}`
 - Hyperliquid `allMids`（标记价，用于方向推断）
+- Hyperliquid `candleSnapshot`（1D 日交易量，用于 OI 图成交量柱）
 
 HyperTracker 热力图是估算数据且约 25–30 分钟更新；页面不会把它标为实时精确清算数据。
 

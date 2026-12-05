@@ -651,10 +651,9 @@ h1,h2,h3,p{margin-top:0}
 .ht-head-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .ht-chart-body{padding:12px 14px 10px;min-width:0}
 .ht-chart{width:100%;min-width:0;height:520px}
-.ht-oi-overview-chart,.ht-oi-history-chart{height:390px!important}
+.ht-oi-history-chart{height:390px!important}
 .ht-chart-note{display:flex;align-items:flex-start;gap:5px;margin-top:7px;color:#80949c;font-size:8.5px;line-height:1.55}
 .ht-chart-note svg{flex:0 0 auto;color:#6e98a2;margin-top:1px}
-.ht-oi-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:11px}
 .ht-chart-empty{padding:42px 20px;text-align:center;color:#657d89;font-size:10px;border:1px dashed #20343e;border-radius:7px}
 .ht-meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px;padding:8px 16px 4px}
 .ht-meta-grid>div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #162630;font-size:9px}

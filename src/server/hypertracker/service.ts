@@ -25,7 +25,19 @@ export class HyperTrackerService {
   }
 
   getSnapshot(coin: string): HyperTrackerSnapshot | null {
-    return this.store.getHyperTrackerSnapshot(this.normalizeCoin(coin));
+    const normalized = this.normalizeCoin(coin);
+    const snapshot = this.store.getHyperTrackerSnapshot(normalized);
+    if (!snapshot) return null;
+    // Snapshots written before the volume chart was added do not include this field.
+    if (!snapshot.volumeHistory) {
+      const from = snapshot.oiHistory?.from ?? snapshot.fetchedAt - 30 * 86_400_000;
+      const to = snapshot.oiHistory?.to ?? snapshot.fetchedAt;
+      return {
+        ...snapshot,
+        volumeHistory: { coin: normalized, interval: '1d', from, to, points: [] },
+      };
+    }
+    return snapshot;
   }
 
   getStatus(coin?: string): HyperTrackerStatus {

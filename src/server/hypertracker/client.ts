@@ -6,6 +6,8 @@ import type {
   HyperTrackerOiHistoryPoint,
   HyperTrackerOiSnapshot,
   HyperTrackerSnapshot,
+  HyperTrackerVolumeHistory,
+  HyperTrackerVolumePoint,
   HyperTrackerState,
 } from '../../shared/types';
 import type { NetworkContext } from '../network';
@@ -155,16 +157,18 @@ export class HyperTrackerClient {
       this.fetchState(),
       this.fetchMarkPrice(normalized),
     ]);
-    const [heatmap, oiOverview, oiHistory] = await Promise.all([
+    const [heatmap, oiOverview, oiHistory, volumeHistory] = await Promise.all([
       this.fetchHeatmap(normalized, markPx, fetchedAt, state),
       this.fetchOiOverview(fetchedAt),
       this.fetchOiHistory(normalized, fetchedAt),
+      this.fetchVolumeHistory(normalized, fetchedAt),
     ]);
     const warnings: string[] = [
       'HyperTracker 清算热力图是估算数据，快照约每 25–30 分钟更新一次。',
       '热力图价格桶没有直接提供多空方向；页面按当前标记价将下方桶归为多头、上方桶归为空头。',
     ];
     if (!oiHistory.points.length) warnings.push('选定币种没有可用的 OI 历史快照。');
+    if (!volumeHistory.points.length) warnings.push('Hyperliquid 没有返回可用的日交易量历史。');
     return {
       coin: normalized,
       fetchedAt,
@@ -172,6 +176,7 @@ export class HyperTrackerClient {
       heatmap,
       oiOverview,
       oiHistory,
+      volumeHistory,
       warnings,
     };
   }
@@ -305,6 +310,44 @@ export class HyperTrackerClient {
     }
     points.sort((a, b) => a.time - b.time);
     return { coin, from, to: now, points };
+  }
+
+  private async fetchVolumeHistory(coin: string, now: number): Promise<HyperTrackerVolumeHistory> {
+    const from = now - HISTORY_DAYS * 86_400_000;
+    try {
+      this.network.updateProxy(this.getProxy());
+      const response = await this.transport.fetch(HYPERLIQUID_INFO_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: 'candleSnapshot',
+          req: { coin, interval: '1d', startTime: from, endTime: now },
+        }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const body = await response.json();
+      const rows = Array.isArray(body) ? body : [];
+      const points: HyperTrackerVolumePoint[] = rows
+        .map((raw) => {
+          if (!raw || typeof raw !== 'object') return null;
+          const item = raw as Record<string, unknown>;
+          const time = num(item.t, NaN);
+          const close = num(item.c, NaN);
+          const baseVolume = num(item.v, 0);
+          if (!Number.isFinite(time) || !Number.isFinite(close) || !(baseVolume >= 0)) return null;
+          return {
+            time,
+            volumeQuote: Math.max(0, baseVolume * close),
+            tradeCount: Math.max(0, Math.trunc(num(item.n, 0))),
+          };
+        })
+        .filter((point): point is HyperTrackerVolumePoint => Boolean(point))
+        .sort((a, b) => a.time - b.time);
+      return { coin, interval: '1d', from, to: now, points };
+    } catch {
+      return { coin, interval: '1d', from, to: now, points: [] };
+    }
   }
 
   private async getJson(path: string, attempt = 0): Promise<unknown> {
