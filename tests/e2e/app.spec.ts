@@ -275,28 +275,36 @@ test.describe.serial('Market Sentinel system flow', () => {
   });
 
 
-  test('renders the Hyperliquid full-index liquidation map from the fixture provider', async ({ page }) => {
+  test('manually refreshes HyperTracker liquidation map and OI charts', async ({ page }) => {
     await page.goto('/liquidations', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: '清算地图' })).toBeVisible();
-    await expect(page.getByTestId('liq-map-chart')).toBeVisible();
-    await expect(page.locator('.liq-stat-grid')).toContainText('多头清算');
-    await expect(page.locator('.liq-status-list')).toContainText('Fixture');
+    await expect(page.getByText('还没有本地快照')).toBeVisible();
+    await page.getByTestId('hypertracker-refresh').click();
+    await expect(page.getByTestId('liquidation-heatmap-chart')).toBeVisible();
+    await expect(page.getByTestId('oi-overview-chart')).toBeVisible();
+    await expect(page.getByTestId('oi-history-chart')).toBeVisible();
+    await expect(page.locator('.ht-stat-grid')).toContainText('估算清算总额');
+    await expect(page.locator('.ht-meta-grid')).toContainText('HyperTracker');
     const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
     expect(overflow.sw).toBe(overflow.iw);
-    await page.getByRole('button', { name: '刷新索引' }).click();
-    await expect(page.locator('.toast-item')).toContainText('清算地图已刷新');
   });
 
   test.describe('mobile liquidation map', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 
-    test('keeps the six-item navigation and liquidation map usable without page overflow', async ({ page }) => {
+    test('keeps the six-item navigation, charts and manual refresh usable without page overflow', async ({ page }) => {
       await page.goto('/liquidations', { waitUntil: 'domcontentloaded' });
-      await expect(page.getByTestId('liq-map-chart')).toBeVisible();
+      await expect(page.getByRole('heading', { name: '清算地图' })).toBeVisible();
+      if (await page.getByTestId('hypertracker-empty-refresh').isVisible().catch(() => false)) {
+        await page.getByTestId('hypertracker-empty-refresh').click();
+      }
+      await expect(page.getByTestId('liquidation-heatmap-chart')).toBeVisible();
+      await expect(page.getByTestId('oi-overview-chart')).toBeVisible();
+      await expect(page.getByTestId('oi-history-chart')).toBeVisible();
       await expect(page.getByRole('link', { name: /清算/ })).toBeVisible();
       const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
       expect(overflow.sw).toBe(overflow.iw);
-      await expect(page.locator('.liq-stat-grid')).toContainText('当前标记价');
+      await expect(page.locator('.ht-stat-grid')).toContainText('当前标记价');
     });
   });
 

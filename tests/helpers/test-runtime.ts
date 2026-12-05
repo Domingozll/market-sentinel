@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createRuntime, type Runtime } from '../../src/server/app';
 import type { DiscordTransport } from '../../src/server/alerts/discord';
 import type { PushplusTransport } from '../../src/server/alerts/pushplus';
-import type { HyperliquidPositionProvider } from '../../src/server/hyperliquid/provider';
+import type { HyperTrackerTransport } from '../../src/server/hypertracker/client';
 import { FakeMarket } from './fake-market';
 
 export interface TestRuntime {
@@ -17,7 +17,8 @@ export async function buildTestRuntime(options: {
   market?: FakeMarket;
   transport?: DiscordTransport;
   pushplusTransport?: PushplusTransport;
-  hyperliquidIndexProvider?: HyperliquidPositionProvider;
+  hypertrackerTransport?: HyperTrackerTransport;
+  hypertrackerApiKey?: string;
   engineTiming?: { settleMs?: number; tickThrottleMs?: number; baselineDelayMs?: number };
   serveStatic?: boolean;
   webDist?: string;
@@ -29,7 +30,7 @@ export async function buildTestRuntime(options: {
     market,
     discordTransport: options.transport,
     pushplusTransport: options.pushplusTransport,
-    hyperliquidIndexProvider: options.hyperliquidIndexProvider,
+    hypertrackerTransport: options.hypertrackerTransport,
     allowNonOfficialDiscord: true,
     serveStatic: options.serveStatic ?? false,
     logger: false,
@@ -38,7 +39,11 @@ export async function buildTestRuntime(options: {
       tickThrottleMs: options.engineTiming?.tickThrottleMs ?? 0,
       baselineDelayMs: options.engineTiming?.baselineDelayMs ?? 0,
     },
-    config: { dataDir: dir, ...(options.webDist ? { webDist: options.webDist } : {}) },
+    config: {
+      dataDir: dir,
+      ...(options.webDist ? { webDist: options.webDist } : {}),
+      ...(options.hypertrackerApiKey ? { hypertrackerApiKey: options.hypertrackerApiKey } : {}),
+    },
   });
   await runtime.engine.start();
   return {

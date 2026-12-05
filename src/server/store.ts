@@ -18,6 +18,7 @@ import {
   type PositionCalculationSummary,
   type PositionCalculationResult,
   type PositionCalculatorConfig,
+  type HyperTrackerSnapshot,
   type ExpressionNode,
   type Rule,
   type RuleDraft,
@@ -307,6 +308,12 @@ CREATE TABLE IF NOT EXISTS position_calculations (
 );
 CREATE INDEX IF NOT EXISTS idx_position_calculations_replay
   ON position_calculations(replay_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS hypertracker_snapshots (
+  coin TEXT PRIMARY KEY,
+  fetched_at INTEGER NOT NULL,
+  payload_json TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
@@ -1173,6 +1180,26 @@ export class Store {
       input.createdAt,
     );
     return this.getPositionCalculation(input.id)!;
+  }
+
+  getHyperTrackerSnapshot(coin: string): HyperTrackerSnapshot | null {
+    const row = this.db.prepare(
+      'SELECT payload_json FROM hypertracker_snapshots WHERE coin=?',
+    ).get(coin.toUpperCase()) as { payload_json: string } | undefined;
+    if (!row) return null;
+    try {
+      return JSON.parse(row.payload_json) as HyperTrackerSnapshot;
+    } catch {
+      return null;
+    }
+  }
+
+  saveHyperTrackerSnapshot(snapshot: HyperTrackerSnapshot): void {
+    this.db.prepare(
+      `INSERT INTO hypertracker_snapshots (coin, fetched_at, payload_json)
+       VALUES (?, ?, ?)
+       ON CONFLICT(coin) DO UPDATE SET fetched_at=excluded.fetched_at, payload_json=excluded.payload_json`,
+    ).run(snapshot.coin.toUpperCase(), snapshot.fetchedAt, JSON.stringify(snapshot));
   }
 
   getPositionCalculation(id: string): PositionCalculationRecord | null {

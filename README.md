@@ -101,7 +101,7 @@
 - 可按规则过滤美股非交易日（纽约时间周末 + NYSE/Nasdaq 全休市日）。
 - 行情图指标可配置：BOLL、KDJ、RSI、MACD、成交量、MA 独立开关，参数即时生效并保存在本机浏览器。
 - 专业图表工作台：OKX 全部 24 个 K 线周期（含 UTC 变体）、500 根初始历史、向左分页、SSE 实时最后一根、多 pane、指标名称/参数/当前值图例、画线、规则触发标记、Volume Profile 显隐、PC/移动端全屏。
-- Hyperliquid 清算地图：全量仓位 Provider 框架、价格档位聚合、多空清算带、快照新鲜度与 Demo Fixture 状态；真实全量 Provider 可接 Bitquery/节点，不在页面伪造数据。
+- HyperTracker 清算地图：直接接入 HyperTracker 清算热力图与全市场 OI，页面手动刷新并缓存本机，支持图表缩放/拖动和移动端。
 - 响应式移动端布局：底部导航、双列指标卡、可滚动筛选栏、全屏事件抽屉、底部弹层和移动端指标面板。
 - 历史回放：保存后的规则可打开独立回放页，选择 24 个 K 线周期和专业图表工作台，在历史 K 线上标注触发序号，并列出时间、价格、模式与条件快照；支持 7/14/30 天或自定义日期/每日时段，不发送通知。
 - 仓位计算器：从回放信号点或清单打开，按本金、方向、杠杆、止盈止损、手续费和滑点计算单笔与批量复利收益，显示盈亏比和强平估算。
@@ -236,22 +236,27 @@ npm start
 
 数据分页、SSE、指标/画线和 Volume Profile 的实现契约见 [实现规范](docs/CHART_WORKSPACE_IMPLEMENTATION_SPEC.md)。
 
-### Hyperliquid 清算地图
+### HyperTracker 清算地图
 
-访问 `/liquidations`；页面展示 Hyperliquid 全量仓位索引驱动的价格清算带：
+访问 `/liquidations`；模块直接使用 HyperTracker API：
 
-- 标记价格、多头/空头清算名义价值、仓位数和账户数。
-- 价格档位地图：多头清算在价格下方、空头清算在上方，柱宽表示该档位的清算名义价值。
-- 关键清算带、仓位快照时间、Provider 类型、刷新间隔、快照年龄和过期提示。
-- 页面区分 `Provider 清算价`、`混合清算价` 和 `模型近似`，不会把估算伪装成交易所精确数据。
+- 清算热力图：HyperTracker `liquidation-heatmap` 导出，价格桶展示估算清算价值与仓位数量。
+- 全市场 OI：HyperTracker `positions/coins` 当前快照，展示各币种 OI 分布。
+- 币种 OI 历史：HyperTracker `position-metrics/coin/{coin}`，默认拉取最近 30 天。
+- 手动刷新：页面不会自动轮询；只有点击“手动刷新”才请求 HyperTracker，并缓存到本机 SQLite。
+- 图表交互：ECharts `dataZoom` 支持滚轮/触控缩放、拖拽和滑块；桌面与移动端均可操作。
 
-当前版本先交付 **Provider 框架 + 页面 + 聚合链路**：
+HyperTracker 状态约每 **25–30 分钟**更新一次，热力图是估算数据，不是交易所逐仓位精确清算价。热力图价格桶没有直接多空字段，页面按当前 Hyperliquid 标记价把下方桶归为多头、上方桶归为空头，并在页面明确标注。
 
-- `HL_INDEX_PROVIDER` 为空：页面显示 Provider 未配置，不生成假数据。
-- `HL_INDEX_PROVIDER=fixture`：加载确定性的 Demo 仓位，只能用于本地 UI 和链路验证；页面会明确显示 `Demo Fixture`。
-- 真实全量 Provider（Bitquery 全量快照或 Hyperliquid 节点/状态索引）通过 `HyperliquidPositionProvider` 接入；Hyperliquid 官方 Info API 只能按地址查询，不能直接枚举全市场。
+配置：
 
-Provider 返回每个仓位后，服务端优先使用 Provider 提供的 `liquidationPrice`；缺失时按入场价、杠杆和维持保证金做逐仓近似，并对全仓仓位显示警告。快照时间和过期状态始终保留，刷新失败时保留上一份地图并暴露错误。
+```bash
+HYPERTRACKER_API_KEY=...
+HYPERTRACKER_BASE_URL=https://ht-api.coinmarketman.com
+HYPERTRACKER_COINS=BTC,ETH
+```
+
+API Key 只由服务端读取，不会回传浏览器。没有配置 Key 时页面显示接入说明，不生成假数据。手动刷新会消耗 HyperTracker API 额度；免费额度、价格桶粒度和字段以 HyperTracker 文档为准。
 
 ## 规则语义
 
@@ -436,10 +441,9 @@ flowchart LR
 | `DISCORD_WEBHOOK_URL` | 空 | 首次启动的可选初始 Discord Webhook |
 | `PUSHPLUS_TOKEN` | 空 | 首次启动的可选 PushPlus Token |
 | `PUSHPLUS_TOPIC` | 空 | 可选 PushPlus 群组编码 |
-| `HL_INDEX_PROVIDER` | 空 | Hyperliquid 全量索引 Provider；空=未配置，`fixture`=本地演示 |
-| `HL_INDEX_COINS` | `BTC,ETH` | 清算地图品种列表 |
-| `HL_INDEX_REFRESH_MS` | `60000` | Provider 刷新间隔（毫秒） |
-| `HL_INDEX_STALE_MS` | `900000` | 仓位快照判定过期阈值（毫秒） |
+| `HYPERTRACKER_API_KEY` | 空 | HyperTracker 服务端 API Key；空=清算模块显示未配置 |
+| `HYPERTRACKER_BASE_URL` | `https://ht-api.coinmarketman.com` | HyperTracker API 基地址 |
+| `HYPERTRACKER_COINS` | `BTC,ETH` | 清算地图可选品种 |
 | `TZ` | `Asia/Shanghai` | 日志/显示时区 |
 | `LOG_LEVEL` | `info` | Fastify 日志级别 |
 
@@ -523,9 +527,9 @@ PushPlus 使用固定官方端点 `https://www.pushplus.plus/send/`、`txt` 模�
 | GET | `/api/candles/stream` | K 线实时 SSE |
 | POST | `/api/settings/test-discord` | Discord 测试 |
 | POST | `/api/settings/test-pushplus` | PushPlus 测试 |
-| GET | `/api/hyperliquid/status` | Hyperliquid 全量索引状态 |
-| GET | `/api/hyperliquid/liquidation-map` | Hyperliquid 清算地图 |
-| POST | `/api/hyperliquid/refresh` | 手动刷新 Provider 快照 |
+| GET | `/api/hypertracker/status` | HyperTracker 配置与缓存状态 |
+| GET | `/api/hypertracker/snapshot` | 读取本机缓存快照（不请求外部） |
+| POST | `/api/hypertracker/refresh` | 手动拉取 HyperTracker 清算/OI 数据 |
 | GET | `/api/diagnostics` | 诊断 |
 | GET | `/api/stream` | SSE 刷新流 |
 
@@ -542,7 +546,7 @@ PushPlus 使用固定官方端点 `https://www.pushplus.plus/send/`、`txt` 模�
 ### 目录
 
 ```text
-src/server/       行情、指标、规则引擎、API、Discord/PushPlus 投递、Hyperliquid 清算索引
+src/server/       行情、指标、规则引擎、API、Discord/PushPlus 投递、HyperTracker 清算/OI
 src/web/          React UI
 src/shared/       前后端共享类型、指标公式
 tests/unit/       指标/规则/引擎/试跑/前端工具与组件测试
@@ -577,8 +581,8 @@ npm run chart:perf     # 20k K 线外部盘性能基准
 
 当前版本包含：
 
-- **177** 个单元/集成测试（33 个文件）
-- **19** 个浏览器 E2E 场景（含自定义异步回放、仓位计算、长名称布局、PushPlus、专业图表、Hyperliquid 清算地图、PC/移动端全屏和手机 / 平板 / 1024px 断点）
+- **172** 个单元/集成测试（32 个文件）
+- **19** 个浏览器 E2E 场景（含自定义异步回放、仓位计算、长名称布局、PushPlus、专业图表、HyperTracker 清算/OI、PC/移动端全屏和手机 / 平板 / 1024px 断点）
 - 加速 3 天行情回放（864 根 5m K 线）
 - OKX REST/WS 模拟服务、断线重连、Discord / PushPlus 投递与重试、历史回放/版本缓存失效/自定义时段/异步任务、本地增量补齐、负数/小数阈值、美股交易日过滤、仓位数学/复利/强平、图表分页/SSE、Volume Profile、安全静态资源、Docker 验收
 
@@ -647,7 +651,7 @@ services:
 ├── src/
 │   ├── server/
 │   │   ├── alerts/       Discord / PushPlus payload、投递 worker
-│   │   ├── hyperliquid/  Provider 接口、fixture、清算地图聚合与索引服务
+│   │   ├── hypertracker/ HyperTracker REST 客户端、手动刷新与快照服务
 │   │   ├── api/          Fastify 路由
 │   │   ├── market/       OKX REST/WS、行情服务、数据质量
 │   │   ├── rules/        schema、evaluator、engine、summary
@@ -675,7 +679,7 @@ services:
 ## 路线图
 
 - [ ] 价格层级数据 Provider：订单簿深度、OKX 强平、链上清算/热力图
-- [ ] Hyperliquid 全量索引真实 Provider（Bitquery / 节点）
+- [ ] HyperTracker 更多历史导图与 OI 维度
 - [ ] 把总览和试跑迁移到 KLineChart 并移除 ECharts
 - [ ] 多 Webhook / 按规则路由到不同频道
 - [ ] 同时向多个通知渠道发送
@@ -737,7 +741,7 @@ npm test
 
 - 单机运行；电脑睡眠、Docker 停止或进程退出时不监控。
 - 单一 OKX 数据源；单一通知渠道（Discord 或 PushPlus）。
-- v1.0 专业图表不包含订单簿、交易所强平或真实链上清算；这些留作 Provider 扩展。
+- v1.0 专业图表不包含订单簿、交易所强平或真实链上清算。
 - 总览和试跑仍使用 ECharts，专业图表页使用 KLineChart；两套图表暂时并存。
 - 规则组合是 AND/OR 同时成立，不是序列规则。
 - 盘中触发可能重绘；建议默认使用收盘确认。

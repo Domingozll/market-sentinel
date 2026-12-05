@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Hyperliquid liquidation-map foundation: independent `/liquidations` page, provider abstraction, fixture/demo provider, price-band aggregation, freshness/stale state, key liquidation bands and API endpoints.
+- HyperTracker liquidation map and OI module: direct HyperTracker API integration, manual refresh with local SQLite caching, zoomable/draggable ECharts liquidation heatmap, full-market OI snapshot and 30-day OI history, and mobile layouts.
 - Rule editor: a separate “save keeping status” action that stays on the editor and preserves whether the rule is enabled or disabled; long rule names truncate cleanly while list action buttons stay on one row.
 - Custom historical replay periods: inclusive date ranges plus daily time windows (with timezone, all-day and overnight support), presets/defaults, and an async job pipeline.
 - Batched OKX history paging (100 bars/request, 130ms request gate) with local SQLite persistence; async jobs expose phase, conservative ETA and reload recovery. Strict custom ranges reject gaps except a late current candle.
@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Updated `ws` to 8.23.1 to address GHSA-37g9-w4hg-h9qr (unbounded pong memory exhaustion).
 - Margin-return stops below the unavoidable round-trip fee/slippage cost now return a clear minimum-return error and a pre-calculation cost warning instead of an opaque stop-price direction error.
 - Position calculator now invalidates in-flight requests when parameters change and labels each result with its calculation timestamp and server-side parameter snapshot, avoiding stale-result confusion.
 - Take-profit now supports the same margin-return mode as stop-loss, solving the target price from net PnL including fees and slippage.

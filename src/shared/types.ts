@@ -610,88 +610,83 @@ export interface PositionCalculationResponse {
 }
 
 
-export type HyperliquidIndexKind = 'unconfigured' | 'fixture' | 'bitquery' | 'node';
-export type HyperliquidLevelBasis = 'provider' | 'estimated' | 'mixed';
-
-export interface HyperliquidIndexedPosition {
-  address: string;
-  side: 'long' | 'short';
-  size: number;
-  entryPrice: number;
-  leverage: number;
-  isCross: boolean;
-  marginUsed: number;
-  maintenanceMargin: number;
-  markPrice: number;
-  positionValue: number;
-  /** Exact liquidation price when the provider supplies it; otherwise null and we estimate. */
-  liquidationPrice: number | null;
+export interface HyperTrackerHeatmapBin {
+  priceBinIndex: number;
+  priceBinStart: number;
+  priceBinEnd: number;
+  liquidationValue: number;
+  positionsCount: number;
+  mostImpactedSegment: number | null;
 }
 
-export interface HyperliquidPositionSnapshot {
+export interface HyperTrackerHeatmap {
   coin: string;
-  markPx: number;
-  asOf: number;
-  blockNumber: number | null;
-  providerId: string;
-  providerLabel: string;
-  providerKind: HyperliquidIndexKind;
-  fetchedAt: number;
-  positions: HyperliquidIndexedPosition[];
-}
-
-export interface HyperliquidLiquidationBand {
-  price: number;
-  longNotional: number;
-  shortNotional: number;
-  totalNotional: number;
-}
-
-export interface HyperliquidKeyLevel {
-  side: 'long' | 'short';
-  price: number;
-  distancePct: number;
-  notionalUsd: number;
-}
-
-export interface HyperliquidLiquidationMap {
-  coin: string;
+  /** Native Hyperliquid mark price used to infer which side a bin belongs to. */
   markPx: number;
   asOf: number;
   fetchedAt: number;
-  blockNumber: number | null;
-  providerId: string;
-  providerLabel: string;
-  providerKind: HyperliquidIndexKind;
+  bins: HyperTrackerHeatmapBin[];
+  totalLiquidationValue: number;
+  totalPositions: number;
+  source: 'hypertracker';
+  estimated: true;
+  sideInferred: true;
+}
+
+export interface HyperTrackerOiCoin {
+  coin: string;
+  totalValue: number;
+  totalValueLong: number;
+  totalValueShort: number;
+  count: number;
+  countLong: number;
+  countShort: number;
+}
+
+export interface HyperTrackerOiSnapshot {
+  asOf: number;
+  fetchedAt: number;
+  totalValue: number;
+  coins: HyperTrackerOiCoin[];
+}
+
+export interface HyperTrackerOiHistoryPoint {
+  time: number;
+  totalPositionValue: number;
+  totalPositionValueLong: number;
   positionCount: number;
-  addressCount: number;
-  longNotional: number;
-  shortNotional: number;
-  levelBasis: HyperliquidLevelBasis;
-  bandPct: number;
-  range: { min: number; max: number };
-  bands: HyperliquidLiquidationBand[];
-  keyLevels: { long: HyperliquidKeyLevel[]; short: HyperliquidKeyLevel[] };
-  stale: boolean;
-  ageMs: number;
+}
+
+export interface HyperTrackerOiHistory {
+  coin: string;
+  from: number;
+  to: number;
+  points: HyperTrackerOiHistoryPoint[];
+}
+
+export interface HyperTrackerState {
+  lastUpdate: string | null;
+  nextUpdate: string | null;
+  nextUpdateThreshold: string | null;
+}
+
+export interface HyperTrackerSnapshot {
+  coin: string;
+  fetchedAt: number;
+  state: HyperTrackerState;
+  heatmap: HyperTrackerHeatmap;
+  oiOverview: HyperTrackerOiSnapshot;
+  oiHistory: HyperTrackerOiHistory;
   warnings: string[];
 }
 
-export interface HyperliquidIndexStatus {
+export interface HyperTrackerStatus {
   configured: boolean;
-  providerId: string;
-  providerLabel: string;
-  providerKind: HyperliquidIndexKind;
   coins: string[];
-  refreshIntervalMs: number;
-  staleAfterMs: number;
-  lastAttemptAt: number | null;
-  lastSuccessAt: number | null;
+  lastRefreshAt: number | null;
   lastError: string | null;
-  snapshotAsOf: number | null;
-  snapshotAgeMs: number | null;
-  stale: boolean;
-  nextRefreshAt: number | null;
+  state: HyperTrackerState | null;
+  hasSnapshot: boolean;
 }
 
 export const AGGREGATE_STATUS_LABEL: Record<AggregateRuleStatus, string> = {

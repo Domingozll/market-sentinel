@@ -6,7 +6,7 @@ import { FakeMarket, makeCandles } from '../helpers/fake-market';
 import type { Candle } from '../../src/shared/types';
 import type { DiscordTransport } from '../../src/server/alerts/discord';
 import type { PushplusTransport } from '../../src/server/alerts/pushplus';
-import { FixtureHyperliquidProvider } from '../../src/server/hyperliquid/provider';
+import type { HyperTrackerTransport } from '../../src/server/hypertracker/client';
 
 const symbol = 'BTC-USDT-SWAP';
 const timeframe = '5m' as const;
@@ -52,18 +52,64 @@ const pushplusTransport: PushplusTransport = {
   },
 };
 
+const hypertrackerTransport: HyperTrackerTransport = {
+  async fetch(url) {
+    if (url.includes('api.hyperliquid.xyz/info')) {
+      return Response.json({ BTC: '60000', ETH: '3000' });
+    }
+    if (url.includes('/hypertracker/state/status')) {
+      return Response.json({
+        lastUpdate: '2026-12-05T07:30:00.000Z',
+        nextUpdate: '2026-12-05T07:58:00.000Z',
+        nextUpdateThreshold: '2026-12-05T08:04:00.000Z',
+      });
+    }
+    if (url.includes('/exports/coins/') && url.includes('/liquidation-heatmap')) {
+      return Response.json({
+        coin: 'BTC',
+        createdAt: '2026-12-05T07:30:00.000Z',
+        heatmap: [
+          { priceBinIndex: 0, priceBinStart: 48000, priceBinEnd: 49000, liquidationValue: 3_200_000, positionsCount: 120, mostImpactedSegment: 4 },
+          { priceBinIndex: 1, priceBinStart: 49000, priceBinEnd: 50000, liquidationValue: 5_800_000, positionsCount: 180, mostImpactedSegment: 7 },
+          { priceBinIndex: 2, priceBinStart: 55000, priceBinEnd: 56000, liquidationValue: 2_400_000, positionsCount: 70, mostImpactedSegment: 3 },
+          { priceBinIndex: 3, priceBinStart: 62000, priceBinEnd: 63000, liquidationValue: 4_100_000, positionsCount: 95, mostImpactedSegment: 8 },
+          { priceBinIndex: 4, priceBinStart: 68000, priceBinEnd: 69000, liquidationValue: 7_700_000, positionsCount: 210, mostImpactedSegment: 12 },
+        ],
+      });
+    }
+    if (url.includes('/positions/coins')) {
+      return Response.json([
+        { coin: 'BTC', totalValue: 1_200_000_000, totalValueLong: 600_000_000, totalValueShort: 600_000_000, count: 23000, countLong: 12000, countShort: 11000 },
+        { coin: 'ETH', totalValue: 700_000_000, totalValueLong: 350_000_000, totalValueShort: 350_000_000, count: 14000, countLong: 7000, countShort: 7000 },
+        { coin: 'SOL', totalValue: 250_000_000, totalValueLong: 125_000_000, totalValueShort: 125_000_000, count: 8000, countLong: 4200, countShort: 3800 },
+      ]);
+    }
+    if (url.includes('/position-metrics/coin/')) {
+      return Response.json({
+        metrics: [
+          { createdAt: '2026-12-04T00:00:00Z', totalPositionValue: 1_100_000_000, totalPositionValueLong: 550_000_000, positionCount: 22000 },
+          { createdAt: '2026-12-05T00:00:00Z', totalPositionValue: 1_200_000_000, totalPositionValueLong: 600_000_000, positionCount: 23000 },
+        ],
+        nextCursor: null,
+      });
+    }
+    return new Response('not found', { status: 404 });
+  },
+};
+
 const runtime = await createRuntime({
   dataDir: dir,
   market,
   discordTransport: transport,
   pushplusTransport,
-  hyperliquidIndexProvider: new FixtureHyperliquidProvider(['BTC', 'ETH']),
+  hypertrackerTransport,
   serveStatic: true,
   logger: false,
   engineTiming: { settleMs: 80, tickThrottleMs: 80, baselineDelayMs: 80 },
   config: {
     host: '127.0.0.1',
     port: 8799,
+    hypertrackerApiKey: 'e2e-hypertracker-key',
     dataDir: dir,
     okxRestBase: 'https://openapi.okx.com',
     okxWsUrl: 'ws://127.0.0.1:1/ws/v5/business',

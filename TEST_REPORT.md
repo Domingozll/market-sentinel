@@ -1,7 +1,7 @@
 # 行情哨兵 · 测试与部署验收报告
 
-> 日期：2026-11-16
-> 版本：v1.0.0（含 2026-11-09 行情图指标、2026-11-14 移动端/PushPlus、2026-11-15 专业图表、2026-11-16 历史回放/本地增量/结果保存/版本缓存失效、负数阈值/美股交易日过滤、2026-11-18 布林中线拐点规则指标增量）
+> 日期：2026-12-05
+> 版本：v1.0.0（含行情图/移动端/PushPlus、专业图表、历史回放/仓位计算、规则过滤与拐点指标，以及 2026-12-05 HyperTracker 清算/OI 增量）
 > 说明：本报告记录 v1.0.0 在本地 macOS + Docker 验收环境的结果；自动化测试命令可在任意支持 Node 24 的环境复现。  
 > 结论：在本文定义的范围内，**全部自动化测试通过，无已知未修复功能缺陷**；Docker 容器已在本机部署并通过健康检查。  
 > 注意：测试不能证明软件绝对没有缺陷；“无已知 bug”仅代表已覆盖场景全部通过。
@@ -18,6 +18,7 @@
 | 浏览器 | Google Chrome 156.0.8078.80 |
 | 测试框架 | Vitest 5.1.0 + Playwright 1.65 |
 | 行情源 | OKX 公共 REST + WebSocket（真实网络） |
+| HyperTracker | mock transport（未使用真实 API Key） |
 | Discord / PushPlus | 模拟 HTTP 传输（不向真实频道发送，不使用真实 Token） |
 
 ## 2. 结果总览
@@ -25,7 +26,7 @@
 | 测试层 | 结果 |
 |---|---|
 | TypeScript 类型检查 | 通过 |
-| 单元 + 集成测试 | **33 个测试文件，177 个测试全部通过**（~2s 测试耗时） |
+| 单元 + 集成测试 | **32 个测试文件，172 个测试全部通过**（~2s 测试耗时） |
 | 浏览器 E2E | **19 个场景全部通过**（~30s） |
 | 构建 | 通过（Vite + esbuild；服务端 244 KB，主前端 1.52 MB / 494 KB gzip；KLineChart 共享懒加载 chunk 265 KB / 70 KB gzip；回放页 chunk 19 KB / 6 KB gzip） |
 | 依赖安全审计 | `npm audit`、`npm audit --omit=dev` 均为 **0 vulnerabilities** |
@@ -72,8 +73,7 @@ http://127.0.0.1:8787
 | `tests/integration/replay-async.test.ts` | 1 | 异步回放任务持久化、预估耗时、自定义区间完成/保存 |
 | `tests/integration/history.test.ts` | 8 | 本地完整复用、前缀/尾部/内部缺口增量补齐、二次复用、缺口拒绝与覆盖率 |
 | `tests/integration/pushplus.test.ts` | 7 | PushPlus payload、固定端点、成功/429/5xx/业务错误、Token 脱敏、渠道投递全链路 |
-| `tests/unit/hyperliquid-liquidation.test.ts` | 5 | Hyperliquid 强平价优先/估算、价格档位聚合、关键清算带、过期与全仓警告 |
-| `tests/integration/hyperliquid-index.test.ts` | 3 | Provider 状态、fixture 地图、刷新、非法品种、未配置 503 |
+| `tests/integration/hypertracker.test.ts` | 3 | HyperTracker 手动刷新、缓存读取、OI/热力图归一化、未配置 503 |
 | `tests/integration/api.test.ts` | 9 | 规则 CRUD、预览、设置脱敏、CSRF、事件、Discord 投递、数据接口、试跑 |
 | `tests/integration/api-extra.test.ts` | 5 | 设置测试端点、永久失败手动重试、事件快照不可变、过滤与 404 |
 | `tests/integration/discord.test.ts` | 12 | Embed 内容、mentions 禁用、429/5xx/4xx、超时、敏感信息脱敏、outbox 重试/上限 |
@@ -256,7 +256,7 @@ E2E 同时检查浏览器 console error 与 page error，最终为 0。
 
 ## 7. 已知限制 / 未覆盖项
 
-- **没有接入真实 Hyperliquid 全量索引 Provider**：当前只验证了 Provider 接口、fixture 数据和地图 UI；Bitquery/节点 Provider 尚未接入，因此不能把 fixture 当作真实仓位数据。
+- **HyperTracker 真实上游返回未在自动化测试中验证**：测试使用受控 HTTP transport 和生产字段归一化逻辑；需要在配置 `HYPERTRACKER_API_KEY` 后手动刷新一次，确认账户套餐、token 消耗和实际字段。HyperTracker 数据是约 25–30 分钟更新的估算热力图，不是实时精确仓位。
 - **没有向真实 Discord 频道或微信 PushPlus 发送消息**：测试使用受控 HTTP transport 验证完整 outbox 与通知交互，避免使用/泄露真实凭据。用户需要在 UI 中配置自己的 Webhook / PushPlus Token 并点击“发送测试消息”。
 - **专业图表 v1.0 未接真实订单簿 / OKX 强平 / 链上清算**：原因和数据口径见 README 与设计文档，避免把 OKX 强平或第三方估算热力图误标为“链上清算”。
 - **没有进行 24 小时壁钟连续运行**：进行了 864 根 5m K 线（3 天）的加速回放、WebSocket 断线重连测试和真实容器短时运行；长时间网络/系统休眠行为仍需在真实使用中观察。

@@ -14,8 +14,8 @@ import { RuleEngine } from './rules/engine';
 import { DiscordClient, type DiscordTransport } from './alerts/discord';
 import { PushplusClient, type PushplusTransport } from './alerts/pushplus';
 import { DeliveryWorker } from './alerts/worker';
-import { HyperliquidIndexService } from './hyperliquid/service';
-import { createHyperliquidProvider, type HyperliquidPositionProvider } from './hyperliquid/provider';
+import { HyperTrackerClient, type HyperTrackerTransport } from './hypertracker/client';
+import { HyperTrackerService } from './hypertracker/service';
 import { registerApiRoutes } from './api/routes';
 
 export interface RuntimeOptions {
@@ -28,7 +28,7 @@ export interface RuntimeOptions {
   logger?: FastifyServerOptions['logger'];
   dataDir?: string;
   engineTiming?: { settleMs?: number; tickThrottleMs?: number; baselineDelayMs?: number };
-  hyperliquidIndexProvider?: HyperliquidPositionProvider;
+  hypertrackerTransport?: HyperTrackerTransport;
 }
 
 export interface Runtime {
@@ -40,7 +40,7 @@ export interface Runtime {
   market: AppMarket;
   discord: DiscordClient;
   pushplus: PushplusClient;
-  hyperliquidIndex: HyperliquidIndexService;
+  hypertracker: HyperTrackerService;
   worker: DeliveryWorker;
   engine: RuleEngine;
   bus: EventEmitter;
@@ -107,12 +107,16 @@ export async function createRuntime(options: RuntimeOptions = {}): Promise<Runti
     getProxy: () => settings.getProxyForPushplus(),
     transport: options.pushplusTransport,
   });
-  const hyperliquidIndex = new HyperliquidIndexService({
-    provider: options.hyperliquidIndexProvider
-      ?? createHyperliquidProvider(config.hyperliquidIndexProvider, config.hyperliquidIndexCoins),
-    coins: config.hyperliquidIndexCoins,
-    refreshIntervalMs: config.hyperliquidIndexRefreshMs,
-    staleAfterMs: config.hyperliquidIndexStaleMs,
+  const hypertracker = new HyperTrackerService({
+    client: new HyperTrackerClient({
+      apiKey: config.hypertrackerApiKey,
+      baseUrl: config.hypertrackerBaseUrl,
+      network,
+      getProxy: () => settings.getProxyForMarket(),
+      transport: options.hypertrackerTransport,
+    }),
+    store,
+    coins: config.hypertrackerCoins,
   });
   const worker = new DeliveryWorker({
     store,
@@ -145,8 +149,6 @@ export async function createRuntime(options: RuntimeOptions = {}): Promise<Runti
   market.on('resync', refresher.publish);
   market.on('marketError', refresher.publish);
   worker.on('deliveryUpdated', refresher.publish);
-  hyperliquidIndex.on('updated', refresher.publish);
-  hyperliquidIndex.on('indexError', refresher.publish);
 
   const serveStatic =
     options.serveStatic !== false && exists(path.join(config.webDist, 'index.html'));
@@ -158,7 +160,7 @@ export async function createRuntime(options: RuntimeOptions = {}): Promise<Runti
     worker,
     discord,
     pushplus,
-    hyperliquidIndex,
+    hypertracker,
     bus,
     serveStatic,
     logger: options.logger,
@@ -174,7 +176,7 @@ export async function createRuntime(options: RuntimeOptions = {}): Promise<Runti
     market,
     discord,
     pushplus,
-    hyperliquidIndex,
+    hypertracker,
     worker,
     engine,
     bus,
@@ -187,7 +189,6 @@ export async function createRuntime(options: RuntimeOptions = {}): Promise<Runti
       const refreshTimer = refresher.timer();
       if (refreshTimer) clearTimeout(refreshTimer);
       await worker.stop();
-      hyperliquidIndex.stop();
       await engine.stop();
       await market.stop();
       await app.close();
@@ -199,7 +200,7 @@ export async function createRuntime(options: RuntimeOptions = {}): Promise<Runti
 
 async function buildApp(
   config: AppConfig,
-  services: Pick<Runtime, 'store' | 'settings' | 'market' | 'engine' | 'worker' | 'discord' | 'pushplus' | 'hyperliquidIndex' | 'bus'> & {
+  services: Pick<Runtime, 'store' | 'settings' | 'market' | 'engine' | 'worker' | 'discord' | 'pushplus' | 'hypertracker' | 'bus'> & {
     serveStatic: boolean;
     logger?: FastifyServerOptions['logger'];
   },
@@ -296,7 +297,6 @@ export async function startRuntime(runtime: Runtime): Promise<string> {
     if (process.env.NODE_ENV !== 'test') console.error('[market] start failed', error);
   });
   runtime.worker.start();
-  runtime.hyperliquidIndex.start();
   await runtime.engine.start();
   const runMaintenance = () => {
     try {

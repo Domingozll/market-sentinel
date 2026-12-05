@@ -164,14 +164,16 @@
 
   /* Settings */
   .settings-columns{grid-template-columns:1fr;gap:12px}
+  .ht-stat-grid{grid-template-columns:1fr 1fr}
+  .ht-oi-grid{grid-template-columns:1fr}
+  .ht-chart-body{padding:9px}
+  .ht-chart{height:430px}
+  .ht-oi-overview-chart,.ht-oi-history-chart{height:350px!important}
+  .ht-coin-select{height:29px}
+  .ht-setup,.ht-empty{padding:15px}
+  .ht-env-list{grid-template-columns:1fr;gap:4px}
+  .ht-meta-grid{grid-template-columns:1fr;padding:7px 13px 2px}
   .channel-grid{grid-template-columns:1fr}
-  .liq-stat-grid{grid-template-columns:1fr 1fr}
-  .liq-bottom-grid{grid-template-columns:1fr}
-  .liq-chart-body{padding:11px}
-  .liq-map-svg{min-width:680px;min-height:360px}
-  .liq-coin-select{height:29px}
-  .liq-setup{padding:15px}
-  .liq-env-list{grid-template-columns:1fr;gap:4px}
   .settings-stack{gap:12px}
   .settings-block-head{padding:13px 13px 11px;flex-wrap:wrap;gap:8px}
   .settings-block-body{padding:12px 13px 14px}
@@ -229,6 +231,10 @@
   .logic-row{flex-wrap:wrap;gap:4px}
   .action-bar{padding:11px 12px;gap:10px;position:sticky;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:20;background:rgba(10,17,23,.96);backdrop-filter:blur(12px)}
   .action-bar-note{font-size:8.5px;max-width:none;width:100%}
+  .ht-stat-grid{grid-template-columns:1fr}
+  .ht-stat-value{font-size:18px}
+  .ht-chart{height:390px}
+  .ht-oi-overview-chart,.ht-oi-history-chart{height:320px!important}
   .action-bar .row{width:100%}
   .action-bar .row .btn{flex:1}
   .trial-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}

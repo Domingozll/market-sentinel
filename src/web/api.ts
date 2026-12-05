@@ -21,8 +21,8 @@ import type {
   TriggerMode,
   AppStatus,
   DiagnosticInfo,
-  HyperliquidIndexStatus,
-  HyperliquidLiquidationMap,
+  HyperTrackerSnapshot,
+  HyperTrackerStatus,
 } from '../shared/types';
 
 export interface ValidationIssue {
@@ -234,14 +234,14 @@ export const api = {
     const qs = new URLSearchParams({ instId, timeframe });
     return `/api/candles/stream?${qs.toString()}`;
   },
-  hyperliquidStatus: (coin?: string) =>
-    request<{ index: HyperliquidIndexStatus }>(`/api/hyperliquid/status${coin ? `?coin=${encodeURIComponent(coin)}` : ''}`),
-  hyperliquidLiquidationMap: (coin: string) =>
-    request<{ map: HyperliquidLiquidationMap; index: HyperliquidIndexStatus }>(
-      `/api/hyperliquid/liquidation-map?coin=${encodeURIComponent(coin)}`,
+  hypertrackerStatus: (coin?: string) =>
+    request<{ status: HyperTrackerStatus }>(`/api/hypertracker/status${coin ? `?coin=${encodeURIComponent(coin)}` : ''}`),
+  hypertrackerSnapshot: (coin: string) =>
+    request<{ snapshot: HyperTrackerSnapshot | null; status: HyperTrackerStatus }>(
+      `/api/hypertracker/snapshot?coin=${encodeURIComponent(coin)}`,
     ),
-  refreshHyperliquidLiquidationMap: (coin: string) =>
-    request<{ map: HyperliquidLiquidationMap; index: HyperliquidIndexStatus }>('/api/hyperliquid/refresh', {
+  refreshHypertracker: (coin: string) =>
+    request<{ snapshot: HyperTrackerSnapshot; status: HyperTrackerStatus }>('/api/hypertracker/refresh', {
       method: 'POST',
       body: JSON.stringify({ coin }),
     }),

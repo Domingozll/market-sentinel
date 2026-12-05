@@ -557,59 +557,96 @@ data: {"now":...}
 
 从 OKX 获取可交易品种，结果缓存 5 分钟；返回 `tickSz` / `lotSz` 等精度字段，专业图表用于 `setSymbol` 价格/数量精度。
 
-## Hyperliquid 清算地图
+## HyperTracker 清算与 OI
 
-该组接口不依赖 CoinMarketCap。Hyperliquid 官方 Info API 不能枚举全市场仓位，因此地图由可替换的 `HyperliquidPositionProvider` 提供全量快照；当前仓库内置 fixture Provider 用于 UI/链路验证，真实 Bitquery/节点 Provider 后续接入。
+该组接口直接调用 HyperTracker。没有配置 `HYPERTRACKER_API_KEY` 时不会请求外部服务；页面只读取本机缓存。刷新是显式操作，不做定时轮询。
 
-### `GET /api/hyperliquid/status`
+### `GET /api/hypertracker/status`
 
 ```json
 {
-  "index": {
+  "status": {
     "configured": true,
-    "providerId": "fixture",
-    "providerLabel": "Hyperliquid 全量索引 Fixture",
-    "providerKind": "fixture",
     "coins": ["BTC", "ETH"],
-    "refreshIntervalMs": 60000,
-    "staleAfterMs": 900000,
-    "lastAttemptAt": 1796130000000,
-    "lastSuccessAt": 1796130000000,
+    "lastRefreshAt": 1796130000000,
     "lastError": null,
-    "snapshotAsOf": 1796130000000,
-    "snapshotAgeMs": 1200,
-    "stale": false,
-    "nextRefreshAt": 1796130060000
+    "state": {
+      "lastUpdate": "2026-12-05T07:30:00.000Z",
+      "nextUpdate": "2026-12-05T07:58:00.000Z",
+      "nextUpdateThreshold": "2026-12-05T08:04:00.000Z"
+    },
+    "hasSnapshot": true
   }
 }
 ```
 
-未配置 Provider 时 `configured=false`，页面应显示接入状态而不是造数据。
+### `GET /api/hypertracker/snapshot?coin=BTC`
 
-### `GET /api/hyperliquid/liquidation-map?coin=BTC`
+只读取 SQLite 中上一次手动刷新保存的快照，不调用 HyperTracker：
 
-成功返回 `{ map, index }`。`map` 包含：
+```json
+{
+  "snapshot": {
+    "coin": "BTC",
+    "fetchedAt": 1796130000000,
+    "state": { "lastUpdate": "…", "nextUpdate": "…", "nextUpdateThreshold": "…" },
+    "heatmap": {
+      "markPx": 60000,
+      "asOf": 1796130000000,
+      "bins": [
+        {
+          "priceBinIndex": 0,
+          "priceBinStart": 48000,
+          "priceBinEnd": 49000,
+          "liquidationValue": 3200000,
+          "positionsCount": 120,
+          "mostImpactedSegment": 4
+        }
+      ],
+      "totalLiquidationValue": 3200000,
+      "totalPositions": 120,
+      "source": "hypertracker",
+      "estimated": true,
+      "sideInferred": true
+    },
+    "oiOverview": {
+      "asOf": 1796130000000,
+      "totalValue": 2150000000,
+      "coins": []
+    },
+    "oiHistory": {
+      "coin": "BTC",
+      "from": 1794000000000,
+      "to": 1796130000000,
+      "points": []
+    },
+    "warnings": []
+  },
+  "status": { "configured": true, "hasSnapshot": true }
+}
+```
 
-- `markPx / asOf / blockNumber`
-- `providerId / providerKind`
-- `positionCount / addressCount`
-- `longNotional / shortNotional`
-- `levelBasis: provider | estimated | mixed`
-- `range`
-- `bands[]`：价格档位、多空名义价值
-- `keyLevels.long / keyLevels.short`
-- `stale / ageMs / warnings`
+没有缓存时 `snapshot=null`。
 
-Provider 提供 `liquidationPrice` 时使用精确值；否则按入场价、杠杆和维持保证金估算，并返回警告。未配置 Provider 返回 503，品种不合法返回 400。
-
-### `POST /api/hyperliquid/refresh`
+### `POST /api/hypertracker/refresh`
 
 ```json
 { "coin": "BTC" }
 ```
 
-立即请求 Provider 更新快照，返回 `{ map, index }`；失败时保留上一份地图并在 `index.lastError` 中报告。
+手动请求 HyperTracker 并保存新快照，返回 `{ snapshot, status }`。没有 Key 返回 503；品种不合法返回 400；HyperTracker 上游错误返回 502，并保留旧快照。
 
+刷新包含：
+
+- `/api/external/hypertracker/state/status`
+- `/api/external/exports/coins/{coin}/liquidation-heatmap`
+- `/api/external/positions/coins`
+- `/api/external/position-metrics/coin/{coin}`
+- Hyperliquid `allMids`（标记价，用于方向推断）
+
+HyperTracker 热力图是估算数据且约 25–30 分钟更新；页面不会把它标为实时精确清算数据。
+
+## 设置
 ## 设置
 
 ### `GET /api/settings`

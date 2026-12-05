@@ -24,7 +24,8 @@ import type { RuleEngine } from '../rules/engine';
 import type { DeliveryWorker } from '../alerts/worker';
 import type { DiscordClient } from '../alerts/discord';
 import type { PushplusClient } from '../alerts/pushplus';
-import { HyperliquidIndexError, type HyperliquidIndexService } from '../hyperliquid/service';
+import { HyperTrackerError } from '../hypertracker/client';
+import type { HyperTrackerService } from '../hypertracker/service';
 import { parseRuleInput } from '../rules/schema';
 import { ruleSummary } from '../rules/summary';
 import { toRuleView } from '../rules/service';
@@ -50,7 +51,7 @@ export interface ApiServices {
   worker: DeliveryWorker;
   discord: DiscordClient;
   pushplus: PushplusClient;
-  hyperliquidIndex: HyperliquidIndexService;
+  hypertracker: HyperTrackerService;
   bus: EventEmitter;
 }
 
@@ -188,7 +189,7 @@ function positionCacheKey(config: PositionCalculatorConfig, triggerIndexes: numb
 }
 
 export async function registerApiRoutes(app: FastifyInstance, services: ApiServices): Promise<void> {
-  const { store, settings, market, engine, worker, discord, pushplus, hyperliquidIndex, bus, config } = services;
+  const { store, settings, market, engine, worker, discord, pushplus, hypertracker, bus, config } = services;
   const sseClients = new Set<() => void>();
   app.addHook('onClose', async () => {
     for (const cleanup of sseClients) cleanup();
@@ -878,45 +879,41 @@ export async function registerApiRoutes(app: FastifyInstance, services: ApiServi
     }
   });
 
-  app.get('/api/hyperliquid/status', async (request) => {
+  app.get('/api/hypertracker/status', async (request) => {
     const q = (request.query ?? {}) as Record<string, unknown>;
     const coin = typeof q.coin === 'string' ? q.coin : undefined;
-    return { index: hyperliquidIndex.getStatus(coin) };
+    return { status: hypertracker.getStatus(coin) };
   });
 
-  app.get('/api/hyperliquid/liquidation-map', async (request, reply) => {
+  app.get('/api/hypertracker/snapshot', async (request, reply) => {
     const q = (request.query ?? {}) as Record<string, unknown>;
-    const coin = typeof q.coin === 'string' && q.coin.trim() ? q.coin : hyperliquidIndex.getCoins()[0];
-    if (!coin) return reply.code(400).send({ error: '没有可用的 Hyperliquid 品种' });
+    const coin = typeof q.coin === 'string' && q.coin.trim() ? q.coin : hypertracker.getCoins()[0];
+    if (!coin) return reply.code(400).send({ error: '没有可用的 HyperTracker 品种' });
     try {
-      const map = await hyperliquidIndex.getMap(coin);
-      return { map, index: hyperliquidIndex.getStatus(map.coin) };
+      return {
+        snapshot: hypertracker.getSnapshot(coin),
+        status: hypertracker.getStatus(coin),
+      };
     } catch (error) {
-      if (error instanceof HyperliquidIndexError) {
-        return reply.code(error.statusCode).send({
-          error: error.message,
-          index: hyperliquidIndex.getStatus(coin),
-        });
+      if (error instanceof HyperTrackerError) {
+        return reply.code(error.statusCode).send({ error: error.message, status: hypertracker.getStatus(coin) });
       }
-      return sendError(reply, new HttpError(502, `Hyperliquid 清算地图加载失败：${safeError(error)}`), 502);
+      return reply.code(500).send({ error: safeError(error) });
     }
   });
 
-  app.post('/api/hyperliquid/refresh', async (request, reply) => {
+  app.post('/api/hypertracker/refresh', async (request, reply) => {
     const raw = bodyObject(request.body ?? {});
-    const coin = typeof raw.coin === 'string' && raw.coin.trim() ? raw.coin : hyperliquidIndex.getCoins()[0];
-    if (!coin) return reply.code(400).send({ error: '没有可用的 Hyperliquid 品种' });
+    const coin = typeof raw.coin === 'string' && raw.coin.trim() ? raw.coin : hypertracker.getCoins()[0];
+    if (!coin) return reply.code(400).send({ error: '没有可用的 HyperTracker 品种' });
     try {
-      const map = await hyperliquidIndex.refresh(coin);
-      return { map, index: hyperliquidIndex.getStatus(map.coin) };
+      const snapshot = await hypertracker.refresh(coin);
+      return { snapshot, status: hypertracker.getStatus(snapshot.coin) };
     } catch (error) {
-      if (error instanceof HyperliquidIndexError) {
-        return reply.code(error.statusCode).send({
-          error: error.message,
-          index: hyperliquidIndex.getStatus(coin),
-        });
+      if (error instanceof HyperTrackerError) {
+        return reply.code(error.statusCode).send({ error: error.message, status: hypertracker.getStatus(coin) });
       }
-      return sendError(reply, new HttpError(502, `Hyperliquid 索引刷新失败：${safeError(error)}`), 502);
+      return reply.code(502).send({ error: `HyperTracker 刷新失败：${safeError(error)}`, status: hypertracker.getStatus(coin) });
     }
   });
 
