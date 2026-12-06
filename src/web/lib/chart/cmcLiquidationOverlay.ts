@@ -11,7 +11,6 @@ export interface CmcLiquidationOverlayState {
   revision: number;
 }
 
-const BINS = 72;
 const BAND_COLORS = ['#4f9bff', '#31d7c2', '#f1c56d', '#ef7c6f'] as const;
 
 let registered = false;
@@ -40,44 +39,25 @@ function createFigures(chart: Chart, state: CmcLiquidationOverlayState): Overlay
   if (!size) return [];
   const maxWidth = Math.min(190, Math.max(54, size.width * 0.27));
   const right = size.width - 3;
-  const bins = Array.from({ length: BINS }, (_, index) => ({
-    low: low + ((high - low) * index) / BINS,
-    high: low + ((high - low) * (index + 1)) / BINS,
-    amounts: [0, 0, 0, 0] as [number, number, number, number],
-    total: 0,
-  }));
-  for (const bucket of [...state.map.longBuckets, ...state.map.shortBuckets]) {
-    if (!(bucket.amount > 0) || bucket.price < low || bucket.price > high) continue;
-    const index = Math.min(BINS - 1, Math.max(0, Math.floor(((bucket.price - low) / (high - low)) * BINS)));
-    const band = bandIndex(bucket.leverage);
-    bins[index].amounts[band] += bucket.amount;
-    bins[index].total += bucket.amount;
-  }
-  const maxTotal = Math.max(...bins.map((bin) => bin.total), 0);
-  if (!(maxTotal > 0)) return [];
+  const visible = [...state.map.longBuckets, ...state.map.shortBuckets]
+    .filter((bucket) => bucket.amount > 0 && bucket.price >= low && bucket.price <= high)
+    .sort((a, b) => a.price - b.price);
+  if (!visible.length) return [];
+  const maxAmount = Math.max(...visible.map((bucket) => bucket.amount));
+  if (!(maxAmount > 0)) return [];
   const figures: OverlayFigure[] = [];
-  for (const bin of bins) {
-    if (!(bin.total > 0)) continue;
-    const top = priceY(chart, bin.high);
-    const bottom = priceY(chart, bin.low);
-    if (top === null || bottom === null) continue;
-    const y = Math.min(top, bottom);
-    const height = Math.max(1, Math.abs(bottom - top));
-    if (y > size.height || y + height < 0) continue;
-    const width = Math.max(2, Math.sqrt(bin.total / maxTotal) * maxWidth);
-    let cursor = right;
-    for (let band = 0; band < bin.amounts.length; band++) {
-      const amount = bin.amounts[band];
-      if (!(amount > 0)) continue;
-      const segment = (amount / bin.total) * width;
-      figures.push({
-        type: 'rect',
-        attrs: { x: cursor - segment, y, width: Math.max(0.6, segment), height: Math.max(1, height - 0.5) },
-        styles: { style: 'fill', color: BAND_COLORS[band] },
-        ignoreEvent: true,
-      });
-      cursor -= segment;
-    }
+  for (const bucket of visible) {
+    const y = priceY(chart, bucket.price);
+    if (y === null || y < -1 || y > size.height + 1) continue;
+    // Log width keeps sub-$1k levels visible beside multi-million clusters;
+    // every level gets a minimum 2px mark instead of disappearing.
+    const width = Math.max(2, (Math.log1p(bucket.amount) / Math.log1p(maxAmount)) * maxWidth);
+    figures.push({
+      type: 'rect',
+      attrs: { x: right - width, y: y - 0.75, width, height: 1.5 },
+      styles: { style: 'fill', color: BAND_COLORS[bandIndex(bucket.leverage)] },
+      ignoreEvent: true,
+    });
   }
   if (state.settings.showKeyLevels) {
     const levels = [
