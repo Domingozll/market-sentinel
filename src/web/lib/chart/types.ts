@@ -62,6 +62,7 @@ export interface VolumeProfileSettings {
 export interface CmcLiquidationSettings {
   enabled: boolean;
   showKeyLevels: boolean;
+  expandRange: boolean;
 }
 
 export type DrawingTool =

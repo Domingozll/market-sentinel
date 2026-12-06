@@ -31,6 +31,7 @@ export const DEFAULT_VOLUME_PROFILE: VolumeProfileSettings = {
 export const DEFAULT_CMC_LIQUIDATION: CmcLiquidationSettings = {
   enabled: true,
   showKeyLevels: true,
+  expandRange: true,
 };
 
 export function defaultChartWorkspace(): ChartWorkspaceState {
@@ -142,6 +143,7 @@ export function sanitizeCmcLiquidation(input: unknown): CmcLiquidationSettings {
   return {
     enabled: bool(source.enabled, DEFAULT_CMC_LIQUIDATION.enabled),
     showKeyLevels: bool(source.showKeyLevels, DEFAULT_CMC_LIQUIDATION.showKeyLevels),
+    expandRange: bool(source.expandRange, DEFAULT_CMC_LIQUIDATION.expandRange),
   };
 }
 

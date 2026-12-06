@@ -130,7 +130,7 @@ export const ProChart = forwardRef<ProChartHandle, ProChartProps>(function ProCh
     revision: 0,
   });
   const cmcStateRef = useRef<CmcLiquidationOverlayState>({
-    settings: props.cmcLiquidation?.settings ?? { enabled: false, showKeyLevels: true },
+    settings: props.cmcLiquidation?.settings ?? { enabled: false, showKeyLevels: true, expandRange: true },
     map: props.cmcLiquidation?.map ?? null,
     revision: 0,
   });
@@ -405,7 +405,7 @@ export const ProChart = forwardRef<ProChartHandle, ProChartProps>(function ProCh
     const chart = chartRef.current;
     if (!chart || !ready) return;
     const input = props.cmcLiquidation ?? {
-      settings: { enabled: false, showKeyLevels: true },
+      settings: { enabled: false, showKeyLevels: true, expandRange: true },
       map: null,
     };
     cmcStateRef.current = {
@@ -430,6 +430,50 @@ export const ProChart = forwardRef<ProChartHandle, ProChartProps>(function ProCh
     } else {
       forceCmcLiquidationRedraw(chart, cmcStateRef.current);
     }
+  }, [ready, props.cmcLiquidation]);
+
+  // Keep timeframes consistent: when CMC range expansion is enabled, include
+  // nearby CMC liquidation levels in the candle pane price axis.
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || !ready) return;
+    const input = props.cmcLiquidation;
+    const axis = chart.getYAxes({ paneId: 'candle_pane' }).find((item) => item.isInCandle());
+    if (!axis) return;
+    let range: { low: number; high: number } | null = null;
+    if (input?.settings.enabled && input.settings.expandRange && input.map) {
+      const center = input.map.mark;
+      const near = [...input.map.longBuckets, ...input.map.shortBuckets]
+        .filter((bucket) => bucket.amount > 0 && bucket.price >= center * 0.9 && bucket.price <= center * 1.1)
+        .map((bucket) => bucket.price);
+      if (near.length) {
+        range = {
+          low: Math.min(...near) - center * 0.001,
+          high: Math.max(...near) + center * 0.001,
+        };
+      }
+    }
+    chart.overrideYAxis({
+      paneId: 'candle_pane',
+      id: axis.id,
+      createRange: ({ defaultRange }) => {
+        if (!range) return defaultRange;
+        const from = Math.min(defaultRange.from, range.low);
+        const to = Math.max(defaultRange.to, range.high);
+        return {
+          ...defaultRange,
+          from,
+          to,
+          realFrom: from,
+          realTo: to,
+          range: to - from,
+          realRange: to - from,
+          displayFrom: from,
+          displayTo: to,
+          displayRange: to - from,
+        };
+      },
+    });
   }, [ready, props.cmcLiquidation]);
 
   // Rule event markers; group is replaced without touching user drawings.

@@ -30,13 +30,23 @@ function priceY(chart: Chart, value: number): number | null {
 function createFigures(chart: Chart, state: CmcLiquidationOverlayState): OverlayFigure[] {
   if (!state.settings.enabled || !state.map) return [];
   const range = chart.getVisibleRange();
-  const chartBars = chart.getDataList().slice(Math.max(0, range.from), range.to + 1);
-  if (!chartBars.length) return [];
-  const low = Math.min(...chartBars.map((bar) => bar.low));
-  const high = Math.max(...chartBars.map((bar) => bar.high));
-  if (!(high > low)) return [];
   const size = chart.getSize('candle_pane');
   if (!size) return [];
+  // Use the actual candle-pane Y-axis range, including its top/bottom padding.
+  // Using only the visible candles' high/low drops upper CMC levels that are
+  // still inside the plot area (and made the set look timeframe-dependent).
+  const topValue = (chart.convertFromPixel([{ y: 0 }], { paneId: 'candle_pane' }) as Array<{ value?: number }>)[0];
+  const bottomValue = (chart.convertFromPixel([{ y: size.height }], { paneId: 'candle_pane' }) as Array<{ value?: number }>)[0];
+  let low = Number(topValue?.value);
+  let high = Number(bottomValue?.value);
+  if (!Number.isFinite(low) || !Number.isFinite(high)) {
+    const chartBars = chart.getDataList().slice(Math.max(0, range.from), range.to + 1);
+    if (!chartBars.length) return [];
+    low = Math.min(...chartBars.map((bar) => bar.low));
+    high = Math.max(...chartBars.map((bar) => bar.high));
+  }
+  if (low > high) [low, high] = [high, low];
+  if (!(high > low)) return [];
   const maxWidth = Math.min(190, Math.max(54, size.width * 0.27));
   const right = size.width - 3;
   const visible = [...state.map.longBuckets, ...state.map.shortBuckets]
@@ -104,7 +114,7 @@ export function registerCmcLiquidationOverlay(): void {
     createPointFigures: ({ chart, overlay }) => {
       const state = overlay.extendData as CmcLiquidationOverlayState | undefined;
       return createFigures(chart, state ?? {
-        settings: { enabled: false, showKeyLevels: true },
+        settings: { enabled: false, showKeyLevels: true, expandRange: true },
         map: null,
         revision: 0,
       });

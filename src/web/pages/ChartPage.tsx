@@ -681,6 +681,17 @@ export function ChartPage() {
                   {cmcSupported ? (
                     <button
                       type="button"
+                      className={`chart-cmc-range${workspace.cmcLiquidation.expandRange ? ' active' : ''}`}
+                      data-testid="chart-cmc-range"
+                      title={workspace.cmcLiquidation.expandRange ? '当前价格轴包含 CMC 附近清算位' : '当前价格轴仅跟随 K 线'}
+                      onClick={() => updateCmcLiquidation({ ...workspace.cmcLiquidation, expandRange: !workspace.cmcLiquidation.expandRange })}
+                    >
+                      {workspace.cmcLiquidation.expandRange ? '范围:CMC' : '范围:K线'}
+                    </button>
+                  ) : null}
+                  {cmcSupported ? (
+                    <button
+                      type="button"
                       className="chart-cmc-refresh"
                       data-testid="chart-cmc-refresh"
                       aria-label="刷新 CMC 清算地图"
