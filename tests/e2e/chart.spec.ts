@@ -100,13 +100,23 @@ test.describe('Professional chart workspace', () => {
     await page.getByTestId('chart-drawing-segment').click();
     const box = await page.getByTestId('chart-container').boundingBox();
     expect(box).not.toBeNull();
-    await page.mouse.click(box!.x + 280, box!.y + 300);
+    await page.mouse.click(box!.x + 280, box!.y + 180);
     await page.waitForTimeout(150);
-    await page.mouse.click(box!.x + 760, box!.y + 220);
+    await page.mouse.click(box!.x + 760, box!.y + 120);
     await page.waitForTimeout(300);
     const workspace = await page.evaluate(() => localStorage.getItem('market-sentinel.chart-workspace.v1'));
     expect(workspace).toContain('segment');
     expect(workspace).toContain('BTC-USDT-SWAP|5m');
+
+    // CMC is loaded only on demand and is rendered as a right-side profile overlay.
+    await expect(page.getByTestId('chart-cmc-state')).toBeVisible();
+    await page.getByTestId('chart-cmc-refresh').click();
+    await expect(page.locator('.toast-item').last()).toContainText('CMC 清算地图已刷新');
+    await expect(page.getByTestId('chart-cmc-state')).toContainText('清算');
+    await page.getByTestId('chart-cmc-hide').click();
+    await expect(page.getByTestId('chart-cmc-show')).toBeVisible();
+    await page.getByTestId('chart-cmc-show').click();
+    await expect(page.getByTestId('chart-cmc-refresh')).toBeVisible();
 
     // Native fullscreen works in Chromium; the data attribute also covers the mobile fallback.
     await page.getByTestId('chart-fullscreen').click();

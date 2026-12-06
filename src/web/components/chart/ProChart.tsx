@@ -28,6 +28,12 @@ import {
   VOLUME_PROFILE_OVERLAY,
   type VolumeProfileOverlayState,
 } from '../../lib/chart/volumeProfileOverlay';
+import {
+  registerCmcLiquidationOverlay,
+  forceCmcLiquidationRedraw,
+  CMC_LIQUIDATION_OVERLAY,
+  type CmcLiquidationOverlayState,
+} from '../../lib/chart/cmcLiquidationOverlay';
 import { chartStyles } from '../../lib/chart/chartTheme';
 import {
   DRAWING_GROUP,
@@ -37,7 +43,7 @@ import {
 } from '../../lib/chart/drawings';
 import { computeVolumeProfile, type VolumeProfileResult } from '../../lib/chart/volumeProfile';
 import { computeIndicatorLegend } from '../../lib/chart/indicatorReadout';
-import type { Candle, Timeframe } from '../../../shared/types';
+import type { Candle, CmcLiquidationMap, Timeframe } from '../../../shared/types';
 import { TF_MS } from '../../../shared/types';
 import type {
   ChartEventMarker,
@@ -48,6 +54,7 @@ import type {
   OhlcvReadout,
   SerializedOverlay,
   VolumeProfileSettings,
+  CmcLiquidationSettings,
 } from '../../lib/chart/types';
 
 export interface ProChartHandle {
@@ -65,6 +72,7 @@ export interface ProChartProps {
   volumePrecision: number;
   indicators: ChartIndicatorConfig;
   volumeProfile: VolumeProfileSettings;
+  cmcLiquidation?: { settings: CmcLiquidationSettings; map: CmcLiquidationMap | null };
   drawings: SerializedOverlay[];
   events: ChartEventMarker[];
   onDrawingsChange: (drawings: SerializedOverlay[]) => void;
@@ -121,6 +129,11 @@ export const ProChart = forwardRef<ProChartHandle, ProChartProps>(function ProCh
     settings: props.volumeProfile,
     revision: 0,
   });
+  const cmcStateRef = useRef<CmcLiquidationOverlayState>({
+    settings: props.cmcLiquidation?.settings ?? { enabled: false, showKeyLevels: true },
+    map: props.cmcLiquidation?.map ?? null,
+    revision: 0,
+  });
   const refreshTimerRef = useRef<number | null>(null);
   const profileTimerRef = useRef<number | null>(null);
 
@@ -142,6 +155,7 @@ export const ProChart = forwardRef<ProChartHandle, ProChartProps>(function ProCh
     refreshTimerRef.current = window.setTimeout(() => {
       refreshTimerRef.current = null;
       forceVolumeProfileRedraw(chart, vpStateRef.current);
+      forceCmcLiquidationRedraw(chart, cmcStateRef.current);
       scheduleProfile(chart);
     }, REFRESH_MS);
   };
@@ -165,6 +179,7 @@ export const ProChart = forwardRef<ProChartHandle, ProChartProps>(function ProCh
     if (!container) return;
     registerChartIndicators();
     registerVolumeProfileOverlay();
+    registerCmcLiquidationOverlay();
     registerEventMarkerOverlay();
     const chart = init(container, {
       locale: 'zh-CN',
@@ -384,6 +399,38 @@ export const ProChart = forwardRef<ProChartHandle, ProChartProps>(function ProCh
     }
     scheduleProfile(chart);
   }, [ready, props.volumeProfile]);
+
+  // CMC liquidation overlay lifecycle; data arrives only after a manual fetch.
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || !ready) return;
+    const input = props.cmcLiquidation ?? {
+      settings: { enabled: false, showKeyLevels: true },
+      map: null,
+    };
+    cmcStateRef.current = {
+      ...cmcStateRef.current,
+      settings: input.settings,
+      map: input.map,
+    };
+    const existing = chart.getOverlays({ name: CMC_LIQUIDATION_OVERLAY })[0];
+    if (!input.settings.enabled || !input.map) {
+      if (existing) chart.removeOverlay({ id: existing.id });
+      return;
+    }
+    if (!existing) {
+      const last = chart.getDataList().at(-1);
+      chart.createOverlay({
+        name: CMC_LIQUIDATION_OVERLAY,
+        paneId: 'candle_pane',
+        lock: true,
+        points: last ? [{ timestamp: last.timestamp, value: last.close }] : [],
+        extendData: cmcStateRef.current,
+      });
+    } else {
+      forceCmcLiquidationRedraw(chart, cmcStateRef.current);
+    }
+  }, [ready, props.cmcLiquidation]);
 
   // Rule event markers; group is replaced without touching user drawings.
   useEffect(() => {

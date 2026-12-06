@@ -172,3 +172,23 @@
   .chart-vp-wrap{flex:0 0 100%;justify-content:flex-start;margin-top:1px}
   .chart-vp-restore{font-size:7.5px;padding:3px 5px}
 }
+
+/* CMC liquidation overlay legend */
+.chart-legend-stack{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;pointer-events:auto}
+.chart-cmc-wrap{display:flex;justify-content:flex-end;min-width:0;pointer-events:auto}
+.chart-cmc-legend{display:flex;align-items:center;gap:5px;max-width:100%;padding:5px 8px;border:1px solid rgba(79,155,255,.22);border-radius:5px;background:rgba(13,25,38,.82);color:#8db7e5;font-family:var(--mono);font-size:8.5px;white-space:nowrap;backdrop-filter:blur(8px)}
+.chart-cmc-main{border:0;background:transparent;color:#6fa9e8;font-family:var(--mono);font-size:8px;font-weight:700;padding:0;cursor:default}
+.chart-cmc-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9ab4c7}
+.chart-cmc-refresh{display:grid;place-items:center;border:0;border-left:1px solid rgba(79,155,255,.18);background:transparent;color:#7fa9d2;padding:0 0 0 5px;cursor:pointer}
+.chart-cmc-refresh:hover:not(:disabled){color:#b9ddff}.chart-cmc-refresh:disabled{opacity:.5;cursor:wait}
+.chart-cmc-eye{display:grid;place-items:center;border:0;border-left:1px solid rgba(79,155,255,.18);background:transparent;color:#7898b5;padding:0 0 0 5px;cursor:pointer;align-self:stretch}
+.chart-cmc-eye:hover{color:#b9ddff}
+.chart-cmc-restore{display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(79,155,255,.18);border-radius:5px;background:rgba(13,25,38,.78);color:#7898b5;font-family:var(--mono);font-size:8px;padding:4px 6px;cursor:pointer}
+.chart-cmc-restore:hover{color:#b9ddff;border-color:rgba(79,155,255,.34)}
+@media (max-width: 760px){
+  .chart-legend-stack{flex:0 0 100%;align-items:flex-start;gap:3px;margin-top:1px}
+  .chart-vp-wrap{flex:none;justify-content:flex-start;max-width:100%}
+  .chart-cmc-wrap{max-width:100%}
+  .chart-cmc-legend{font-size:7.5px;padding:3px 5px;max-width:100%}
+  .chart-cmc-value{max-width:210px;overflow:hidden;text-overflow:ellipsis}
+}

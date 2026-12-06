@@ -100,7 +100,7 @@
 - 固定阈值支持负数和小数（例如 KDJ J ≤ -1.25），输入过程不会被 Number 重置。
 - 可按规则过滤美股非交易日（纽约时间周末 + NYSE/Nasdaq 全休市日）。
 - 行情图指标可配置：BOLL、KDJ、RSI、MACD、成交量、MA 独立开关，参数即时生效并保存在本机浏览器。
-- 专业图表工作台：OKX 全部 24 个 K 线周期（含 UTC 变体）、500 根初始历史、向左分页、SSE 实时最后一根、多 pane、指标名称/参数/当前值图例、画线、规则触发标记、Volume Profile 显隐、PC/移动端全屏。
+- 专业图表工作台：OKX 全部 24 个 K 线周期（含 UTC 变体）、500 根初始历史、向左分页、SSE 实时最后一根、多 pane、指标名称/参数/当前值图例、画线、规则触发标记、Volume Profile 显隐、CMC 清算侧边指标、PC/移动端全屏。
 - HyperTracker 清算地图：直接接入 HyperTracker 清算热力图，纵向分桶柱叠加多空累计面积，OI 历史叠加 Hyperliquid 日交易量柱；每个图表独立刷新并缓存本机，支持缩放/拖动和移动端。
 - CMC 清算地图：独立的 Hyperliquid Exact 清算地图模块，手动拉取 CMC 数据，按杠杆区间分色柱、累计多空面积、关键清算位和上下方清算量。
 - 响应式移动端布局：底部导航、双列指标卡、可滚动筛选栏、全屏事件抽屉、底部弹层和移动端指标面板。
@@ -227,6 +227,7 @@ npm start
 - BOLL / VOL / KDJ / RSI / MACD / MA；每个指标在 pane 左上角显示名称/参数/当前值，主图左上角提供可编辑、可隐藏、可关闭的图例。
 - 趋势线、水平线、射线、通道、斐波那契、文字、画笔；按品种/周期持久化。
 - Volume Profile：可见范围价格桶、POC、70% Value Area；显示计算状态和 bin 数，支持直接隐藏/恢复。
+- CMC 清算侧边指标：在 K 线右侧显示 CMC Hyperliquid Exact 清算价格柱，按杠杆区间分色；关键清算位用虚线标注。数据只在点击图表上的 CMC 刷新按钮时拉取，页面加载只读本机缓存；支持隐藏/恢复。
 - 规则触发标记：点击打开事件摘要；也可从“触发 N”列表进入。
 - PC 使用原生 Fullscreen API；移动端不支持时自动使用等价的 CSS 全屏模式。
 - K 线保留：1m 7 天、3m 14 天、5m–30m 90 天、1H–12H 365 天、1D–3M（含 UTC 变体）730 天。当前仓库的 `data/` 位于 `/Volumes/Leo` 扩展盘；批量性能测试默认也写入该扩展盘。
@@ -235,7 +236,7 @@ npm start
 |---|---|
 | ![专业图表](docs/screenshots/chart-workspace.png) | ![手机全屏图表](docs/screenshots/chart-fullscreen-mobile.png) |
 
-数据分页、SSE、指标/画线和 Volume Profile 的实现契约见 [实现规范](docs/CHART_WORKSPACE_IMPLEMENTATION_SPEC.md)。
+数据分页、SSE、指标/画线、Volume Profile 和 CMC 清算侧边指标的实现契约见 [实现规范](docs/CHART_WORKSPACE_IMPLEMENTATION_SPEC.md)。
 
 ### HyperTracker 清算地图
 
@@ -761,7 +762,7 @@ npm test
 
 - 单机运行；电脑睡眠、Docker 停止或进程退出时不监控。
 - 单一 OKX 数据源；单一通知渠道（Discord 或 PushPlus）。
-- v1.0 专业图表不包含订单簿、交易所强平或真实链上清算。
+- v1.0 专业图表不包含订单簿或交易所强平；CMC/HyperTracker 清算数据按页面手动刷新展示。
 - 总览和试跑仍使用 ECharts，专业图表页使用 KLineChart；两套图表暂时并存。
 - 规则组合是 AND/OR 同时成立，不是序列规则。
 - 盘中触发可能重绘；建议默认使用收盘确认。

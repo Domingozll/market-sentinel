@@ -4,6 +4,7 @@ import {
   LEGACY_CHART_INDICATOR_KEY,
   type ChartIndicatorConfig,
   type ChartIndicatorKey,
+  type CmcLiquidationSettings,
   type ChartWorkspaceState,
   type DrawingTool,
   type DrawingsByKey,
@@ -27,11 +28,17 @@ export const DEFAULT_VOLUME_PROFILE: VolumeProfileSettings = {
   showPoc: true,
 };
 
+export const DEFAULT_CMC_LIQUIDATION: CmcLiquidationSettings = {
+  enabled: true,
+  showKeyLevels: true,
+};
+
 export function defaultChartWorkspace(): ChartWorkspaceState {
   return {
     version: 1,
     indicators: cloneIndicators(DEFAULT_CHART_INDICATORS),
     volumeProfile: { ...DEFAULT_VOLUME_PROFILE },
+    cmcLiquidation: { ...DEFAULT_CMC_LIQUIDATION },
     drawings: {},
   };
 }
@@ -130,6 +137,14 @@ export function sanitizeVolumeProfile(input: unknown): VolumeProfileSettings {
   };
 }
 
+export function sanitizeCmcLiquidation(input: unknown): CmcLiquidationSettings {
+  const source = record(input) ?? {};
+  return {
+    enabled: bool(source.enabled, DEFAULT_CMC_LIQUIDATION.enabled),
+    showKeyLevels: bool(source.showKeyLevels, DEFAULT_CMC_LIQUIDATION.showKeyLevels),
+  };
+}
+
 const ALLOWED_DRAWINGS = new Set<DrawingTool>([
   'segment',
   'horizontalStraightLine',
@@ -173,6 +188,7 @@ export function sanitizeWorkspace(input: unknown): ChartWorkspaceState {
     version: 1,
     indicators: sanitizeIndicators(source.indicators),
     volumeProfile: sanitizeVolumeProfile(source.volumeProfile),
+    cmcLiquidation: sanitizeCmcLiquidation(source.cmcLiquidation),
     drawings: sanitizeDrawings(source.drawings),
   };
 }

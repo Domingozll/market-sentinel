@@ -59,6 +59,11 @@ export interface VolumeProfileSettings {
   showPoc: boolean;
 }
 
+export interface CmcLiquidationSettings {
+  enabled: boolean;
+  showKeyLevels: boolean;
+}
+
 export type DrawingTool =
   | 'segment'
   | 'horizontalStraightLine'
@@ -87,6 +92,7 @@ export interface ChartWorkspaceState {
   version: 1;
   indicators: ChartIndicatorConfig;
   volumeProfile: VolumeProfileSettings;
+  cmcLiquidation: CmcLiquidationSettings;
   drawings: DrawingsByKey;
 }
 

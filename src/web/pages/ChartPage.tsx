@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  BarChart3,
   Camera,
   Crosshair,
   Eye,
@@ -8,12 +9,15 @@ import {
   Grip,
   Maximize2,
   Minimize2,
+  Loader2,
   PencilLine,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 import type { InstrumentInfo } from '../api';
+import type { CmcLiquidationMap } from '../../shared/types';
 import { api } from '../api';
 import { useAppData, useToast } from '../context';
 import {
@@ -32,6 +36,7 @@ import {
   type ChartEventMarker,
   type ChartIndicatorConfig,
   type ChartIndicatorKey,
+  type CmcLiquidationSettings,
   type DrawingTool,
   type IndicatorLegendItem,
   type SerializedOverlay,
@@ -133,6 +138,10 @@ export function ChartPage() {
   const [eventPanelOpen, setEventPanelOpen] = useState(false);
   const [readout, setReadout] = useState({ timestamp: null as number | null, open: null as number | null, high: null as number | null, low: null as number | null, close: null as number | null, volume: null as number | null });
   const [profile, setProfile] = useState<VolumeProfileResult | null>(null);
+  const [cmcMap, setCmcMap] = useState<CmcLiquidationMap | null>(null);
+  const [cmcSupported, setCmcSupported] = useState(true);
+  const [cmcLoading, setCmcLoading] = useState(false);
+  const [cmcRefreshing, setCmcRefreshing] = useState(false);
   const [legendItems, setLegendItems] = useState<IndicatorLegendItem[]>([]);
   const [chartStatus, setChartStatus] = useState<'connecting' | 'live' | 'polling' | 'offline' | 'static'>('connecting');
   const [chartError, setChartError] = useState<string | null>(null);
@@ -149,6 +158,14 @@ export function ChartPage() {
   const precision = useMemo(() => precisionFromInstrument(instrument), [instrument]);
   const drawingKey = toDrawingKey(symbol, timeframe);
   const drawings = useMemo(() => workspace.drawings[drawingKey] ?? EMPTY_DRAWINGS, [workspace.drawings, drawingKey]);
+  const cmcCoin = useMemo(() => {
+    const base = symbol.split('-')[0]?.toUpperCase() ?? '';
+    return ['BTC', 'ETH', 'SOL'].includes(base) ? base : null;
+  }, [symbol]);
+  const cmcOverlay = useMemo(() => ({
+    settings: workspace.cmcLiquidation,
+    map: cmcMap,
+  }), [workspace.cmcLiquidation, cmcMap]);
   const profileLegend = useMemo(() => {
     if (!workspace.volumeProfile.enabled) return null;
     if (!profile) return '计算中…';
@@ -159,6 +176,34 @@ export function ChartPage() {
       : '';
     return `POC ${formatPrice(profile.poc)}${va} · ${profile.bins.length} 档`;
   }, [profile, workspace.volumeProfile.enabled]);
+
+  useEffect(() => {
+    let active = true;
+    setCmcMap(null);
+    setCmcLoading(false);
+    setCmcSupported(true);
+    if (!cmcCoin) {
+      setCmcSupported(false);
+      return () => { active = false; };
+    }
+    setCmcLoading(true);
+    (async () => {
+      try {
+        const result = await api.cmcLiquidationSnapshot(cmcCoin);
+        if (!active) return;
+        setCmcMap(result.snapshot);
+        setCmcSupported(result.status.supported);
+      } catch (error) {
+        if (active) {
+          setCmcSupported(false);
+          showToast(error instanceof Error ? error.message : String(error), 'error');
+        }
+      } finally {
+        if (active) setCmcLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [cmcCoin, showToast]);
 
   const defaultRuleSymbol = data?.rules.find((rule) => rule.enabled && rule.symbols.length)?.symbols[0];
   useEffect(() => {
@@ -268,6 +313,25 @@ export function ChartPage() {
 
   function updateVolumeProfile(next: VolumeProfileSettings) {
     updateWorkspace({ ...workspaceRef.current, volumeProfile: next });
+  }
+
+  function updateCmcLiquidation(next: CmcLiquidationSettings) {
+    updateWorkspace({ ...workspaceRef.current, cmcLiquidation: next });
+  }
+
+  async function refreshChartCmc() {
+    if (!cmcCoin || !cmcSupported || cmcRefreshing) return;
+    setCmcRefreshing(true);
+    try {
+      const result = await api.refreshCmcLiquidation(cmcCoin);
+      setCmcMap(result.snapshot);
+      setCmcSupported(result.status.supported);
+      showToast(`${cmcCoin} CMC 清算地图已刷新。`, 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : String(error), 'error');
+    } finally {
+      setCmcRefreshing(false);
+    }
   }
 
   function setIndicatorVisible(key: ChartIndicatorKey, visible: boolean) {
@@ -445,6 +509,15 @@ export function ChartPage() {
           <button type="button" className={`chart-tool${panel === 'volume' ? ' active' : ''}`} data-testid="chart-volume-profile-toggle" onClick={() => setPanel(panel === 'volume' ? null : 'volume')}>
             <Grip size={13} /> VP
           </button>
+          <button
+            type="button"
+            className={`chart-tool${workspace.cmcLiquidation.enabled ? ' active' : ''}`}
+            data-testid="chart-cmc-toggle"
+            title="显示/隐藏 CMC 清算地图"
+            onClick={() => updateCmcLiquidation({ ...workspace.cmcLiquidation, enabled: !workspace.cmcLiquidation.enabled })}
+          >
+            <BarChart3 size={13} /> CMC
+          </button>
           <button type="button" className={`chart-tool${drawingOpen ? ' active' : ''}`} data-testid="chart-drawing-button" onClick={() => { setDrawingOpen((value) => !value); setActiveTool(null); }}>
             <PencilLine size={13} /> 画线
           </button>
@@ -525,6 +598,7 @@ export function ChartPage() {
           volumePrecision={precision.volume}
           indicators={workspace.indicators}
           volumeProfile={workspace.volumeProfile}
+          cmcLiquidation={cmcOverlay}
           drawings={drawings}
           events={events}
           onDrawingsChange={updateDrawings}
@@ -556,39 +630,89 @@ export function ChartPage() {
               onClose={closeIndicator}
             />
           </div>
-          <div className="chart-vp-wrap" data-testid="chart-vp-state">
-            {workspace.volumeProfile.enabled ? (
-              <div className="chart-profile-legend" data-testid="chart-volume-profile-legend">
+          <div className="chart-legend-stack">
+            <div className="chart-vp-wrap" data-testid="chart-vp-state">
+              {workspace.volumeProfile.enabled ? (
+                <div className="chart-profile-legend" data-testid="chart-volume-profile-legend">
+                  <button
+                    type="button"
+                    className="chart-vp-main"
+                    onClick={() => setPanel('volume')}
+                    title="打开 Volume Profile 设置"
+                  >
+                    VP
+                  </button>
+                  <span className="chart-vp-value">{profileLegend}</span>
+                  <button
+                    type="button"
+                    className="chart-vp-eye"
+                    data-testid="chart-vp-toggle"
+                    aria-label="隐藏 Volume Profile"
+                    title="隐藏 Volume Profile"
+                    onClick={() => updateVolumeProfile({ ...workspace.volumeProfile, enabled: false })}
+                  >
+                    <Eye size={11} />
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  className="chart-vp-main"
-                  onClick={() => setPanel('volume')}
-                  title="打开 Volume Profile 设置"
+                  className="chart-vp-restore"
+                  data-testid="chart-vp-show"
+                  onClick={() => updateVolumeProfile({ ...workspace.volumeProfile, enabled: true })}
                 >
-                  VP
+                  <EyeOff size={11} /> VP 已隐藏
                 </button>
-                <span className="chart-vp-value">{profileLegend}</span>
+              )}
+            </div>
+            <div className="chart-cmc-wrap" data-testid="chart-cmc-state">
+              {workspace.cmcLiquidation.enabled ? (
+                <div className="chart-cmc-legend">
+                  <span className="chart-cmc-main">CMC</span>
+                  <span className="chart-cmc-value">
+                    {!cmcSupported
+                      ? '仅支持 BTC/ETH/SOL'
+                      : cmcLoading
+                        ? '读取缓存…'
+                        : cmcMap
+                          ? `清算 ${formatDateTime(cmcMap.asOf, false, false)}`
+                          : '未加载'}
+                  </span>
+                  {cmcSupported ? (
+                    <button
+                      type="button"
+                      className="chart-cmc-refresh"
+                      data-testid="chart-cmc-refresh"
+                      aria-label="刷新 CMC 清算地图"
+                      title="手动刷新 CMC 清算地图"
+                      onClick={() => void refreshChartCmc()}
+                      disabled={cmcLoading || cmcRefreshing}
+                    >
+                      {cmcRefreshing ? <Loader2 size={10} className="spin" /> : <RefreshCw size={10} />}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="chart-cmc-eye"
+                    data-testid="chart-cmc-hide"
+                    aria-label="隐藏 CMC 清算地图"
+                    title="隐藏 CMC 清算地图"
+                    onClick={() => updateCmcLiquidation({ ...workspace.cmcLiquidation, enabled: false })}
+                  >
+                    <Eye size={11} />
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  className="chart-vp-eye"
-                  data-testid="chart-vp-toggle"
-                  aria-label="隐藏 Volume Profile"
-                  title="隐藏 Volume Profile"
-                  onClick={() => updateVolumeProfile({ ...workspace.volumeProfile, enabled: false })}
+                  className="chart-cmc-restore"
+                  data-testid="chart-cmc-show"
+                  onClick={() => updateCmcLiquidation({ ...workspace.cmcLiquidation, enabled: true })}
                 >
-                  <Eye size={11} />
+                  <EyeOff size={11} /> CMC 已隐藏
                 </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="chart-vp-restore"
-                data-testid="chart-vp-show"
-                onClick={() => updateVolumeProfile({ ...workspace.volumeProfile, enabled: true })}
-              >
-                <EyeOff size={11} /> VP 已隐藏
-              </button>
-            )}
+              )}
+            </div>
           </div>
         </div>
         {chartError ? (
