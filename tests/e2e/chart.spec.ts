@@ -154,7 +154,7 @@ test.describe('Professional chart workspace', () => {
     await expect(page.getByTestId('chart-volume-profile-legend')).toBeVisible();
     // Symbol search and timeframe are reflected in the URL.
     await page.getByTestId('chart-symbol-search').fill('ETH-USDT-SWAP');
-    await page.locator('.chart-symbol-results button').first().click();
+    await page.locator('.chart-symbol-results button').filter({ hasText: 'ETH-USDT-SWAP' }).click();
     await expect(page).toHaveURL(/symbol=ETH-USDT-SWAP/);
     await expect(page.getByTestId('chart-symbol-current')).toHaveText('ETH-USDT-SWAP');
     await page.getByTestId('chart-timeframe').getByRole('button', { name: '15m', exact: true }).click();

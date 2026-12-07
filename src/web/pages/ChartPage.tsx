@@ -28,6 +28,7 @@ import {
 import { ProChart, type ProChartHandle } from '../components/chart/ProChart';
 import { IndicatorPanel } from '../components/chart/IndicatorPanel';
 import { VolumeProfilePanel } from '../components/chart/VolumeProfilePanel';
+import { SearchSelect } from '../components/SearchSelect';
 import { ChartEventPopover } from '../components/chart/ChartEventPopover';
 import { IndicatorLegend } from '../components/chart/IndicatorLegend';
 import {
@@ -130,9 +131,9 @@ export function ChartPage() {
   const [timeframe, setTimeframe] = useState(initialTimeframe);
   const [workspace, setWorkspace] = useState(() => loadWorkspace());
   const [instrument, setInstrument] = useState<InstrumentInfo | null>(null);
-  const [symbolQuery, setSymbolQuery] = useState(symbol);
-  const [symbolResults, setSymbolResults] = useState<InstrumentInfo[]>([]);
-  const [symbolOpen, setSymbolOpen] = useState(false);
+  const [instrumentOptions, setInstrumentOptions] = useState<InstrumentInfo[]>([]);
+  const [symbolQuery, setSymbolQuery] = useState('');
+  const [symbolLoading, setSymbolLoading] = useState(false);
   const [events, setEvents] = useState<ChartEventMarker[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<ChartEventMarker | null>(null);
   const [eventPanelOpen, setEventPanelOpen] = useState(false);
@@ -210,7 +211,6 @@ export function ChartPage() {
     if (bootstrapped || urlSymbol || !defaultRuleSymbol) return;
     setBootstrapped(true);
     setSymbol(defaultRuleSymbol);
-    setSymbolQuery(defaultRuleSymbol);
   }, [bootstrapped, urlSymbol, defaultRuleSymbol]);
 
   useEffect(() => {
@@ -242,26 +242,25 @@ export function ChartPage() {
   }, [symbol]);
 
   useEffect(() => {
-    const query = symbolQuery.trim().toUpperCase();
-    if (!query || query === symbol) {
-      setSymbolResults([]);
-      return;
-    }
     let cancelled = false;
+    setSymbolLoading(true);
     const timer = window.setTimeout(() => {
-      api.instruments(query)
+      api.instruments(symbolQuery)
         .then(({ instruments }) => {
-          if (!cancelled) setSymbolResults(instruments.filter((item) => item.instId !== symbol).slice(0, 12));
+          if (!cancelled) setInstrumentOptions(instruments);
         })
         .catch(() => {
-          if (!cancelled) setSymbolResults([]);
+          if (!cancelled) setInstrumentOptions([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSymbolLoading(false);
         });
-    }, 250);
+    }, symbolQuery ? 180 : 0);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [symbolQuery, symbol]);
+  }, [symbolQuery]);
 
   useEffect(() => {
     let cancelled = false;
@@ -366,26 +365,14 @@ export function ChartPage() {
     updateWorkspace({ ...current, drawings: drawingsMap });
   }
 
-  function selectInstrument(value: InstrumentInfo) {
-    setSymbol(value.instId);
-    setInstrument(value);
-    setSymbolQuery(value.instId);
-    setSymbolOpen(false);
-    setSymbolResults([]);
-  }
-
-  function submitSymbol() {
-    const query = symbolQuery.trim().toUpperCase();
-    if (!validSymbol(query)) {
+  function selectSymbol(next: string) {
+    if (!validSymbol(next)) {
       showToast('请输入合法的 OKX 品种，例如 BTC-USDT-SWAP', 'error');
       return;
     }
-    const match = symbolResults.find((item) => item.instId === query) ?? symbolResults[0];
-    if (match) selectInstrument(match);
-    else {
-      setSymbol(query);
-      setSymbolOpen(false);
-    }
+    setSymbol(next);
+    const selected = instrumentOptions.find((item) => item.instId === next);
+    if (selected) setInstrument(selected);
   }
 
   function handleTool(tool: DrawingTool) {
@@ -436,34 +423,28 @@ export function ChartPage() {
         <div>
           <div className="eyebrow">专业图表</div>
           <div className="chart-symbol-line">
-            <div className="chart-symbol-search-wrap">
-              <Search size={14} />
-              <input
-                className="chart-symbol-search"
-                data-testid="chart-symbol-search"
-                value={symbolQuery}
-                aria-label="搜索品种"
-                onChange={(event) => {
-                  setSymbolQuery(event.target.value);
-                  setSymbolOpen(true);
-                }}
-                onFocus={() => setSymbolOpen(true)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') submitSymbol();
-                  if (event.key === 'Escape') setSymbolOpen(false);
-                }}
-              />
-              {symbolOpen && symbolResults.length ? (
-                <div className="chart-symbol-results">
-                  {symbolResults.map((item) => (
-                    <button type="button" key={item.instId} onClick={() => selectInstrument(item)}>
-                      <span>{item.instId}</span>
-                      <small>{item.instType}</small>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            <SearchSelect
+              className="chart-symbol-select"
+              value={symbol}
+              options={[
+                ...(instrumentOptions.some((item) => item.instId === symbol)
+                  ? []
+                  : [{ value: symbol, label: symbol, description: '当前品种' }]),
+                ...instrumentOptions.map((item) => ({
+                  value: item.instId,
+                  label: item.instId,
+                  description: item.instType === 'SWAP' ? '永续' : '现货',
+                })),
+              ]}
+              onChange={selectSymbol}
+              onQueryChange={setSymbolQuery}
+              loading={symbolLoading}
+              ariaLabel="搜索品种"
+              testId="chart-symbol-select"
+              inputTestId="chart-symbol-search"
+              menuClassName="chart-symbol-results"
+              placeholder="搜索品种"
+            />
             <span className="chart-current-symbol" data-testid="chart-symbol-current">{symbol}</span>
             <span className="chart-period-badge">{timeframe}</span>
           </div>

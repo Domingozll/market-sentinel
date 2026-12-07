@@ -16,11 +16,15 @@ export function SearchSelect({
   searchPlaceholder = '搜索…',
   ariaLabel,
   testId,
+  inputTestId,
+  menuClassName = '',
   className = '',
   disabled = false,
   allowClear = false,
   clearLabel = '全部',
   limit = 60,
+  loading = false,
+  onQueryChange,
 }: {
   value: string;
   options: SearchSelectOption[];
@@ -29,11 +33,15 @@ export function SearchSelect({
   searchPlaceholder?: string;
   ariaLabel?: string;
   testId?: string;
+  inputTestId?: string;
+  menuClassName?: string;
   className?: string;
   disabled?: boolean;
   allowClear?: boolean;
   clearLabel?: string;
   limit?: number;
+  loading?: boolean;
+  onQueryChange?: (query: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -80,6 +88,7 @@ export function SearchSelect({
     setOpen(true);
     setQuery('');
     setActive(0);
+    onQueryChange?.('');
     window.setTimeout(() => inputRef.current?.focus(), 0);
   }
 
@@ -93,6 +102,7 @@ export function SearchSelect({
       <input
         ref={inputRef}
         className="search-select-input"
+        data-testid={inputTestId}
         role="combobox"
         aria-label={ariaLabel ?? placeholder}
         aria-expanded={open}
@@ -104,9 +114,11 @@ export function SearchSelect({
         onFocus={openMenu}
         onClick={() => { if (!open) openMenu(); }}
         onChange={(event) => {
-          setQuery(event.target.value);
+          const next = event.target.value;
+          setQuery(next);
           if (!open) setOpen(true);
           setActive(0);
+          onQueryChange?.(next);
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -148,7 +160,7 @@ export function SearchSelect({
         </button>
       )}
       {open ? (
-        <div className="search-select-menu" id={testId ? `${testId}-menu` : undefined} role="listbox">
+        <div className={`search-select-menu${menuClassName ? ` ${menuClassName}` : ''}`} id={testId ? `${testId}-menu` : undefined} role="listbox">
           {allowClear ? (
             <button
               type="button"
@@ -159,7 +171,8 @@ export function SearchSelect({
               <span>{clearLabel}</span>
             </button>
           ) : null}
-          {filtered.length ? filtered.map((option, index) => (
+          {loading ? <div className="search-select-empty">正在搜索…</div> : null}
+          {!loading && filtered.length ? filtered.map((option, index) => (
             <button
               type="button"
               role="option"
@@ -173,7 +186,7 @@ export function SearchSelect({
               <span>{option.label}</span>
               {option.description ? <small>{option.description}</small> : null}
             </button>
-          )) : <div className="search-select-empty">没有匹配选项</div>}
+          )) : !loading ? <div className="search-select-empty">没有匹配选项</div> : null}
         </div>
       ) : null}
     </div>
