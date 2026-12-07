@@ -12,6 +12,18 @@ export interface CmcLiquidationOverlayState {
 }
 
 const BAND_COLORS = ['#4f9bff', '#31d7c2', '#f1c56d', '#ef7c6f'] as const;
+const BAND_FILLS = [
+  'rgba(79,155,255,.36)',
+  'rgba(49,215,194,.36)',
+  'rgba(241,197,109,.36)',
+  'rgba(239,124,111,.36)',
+] as const;
+const BAND_GLOWS = [
+  'rgba(79,155,255,.10)',
+  'rgba(49,215,194,.10)',
+  'rgba(241,197,109,.10)',
+  'rgba(239,124,111,.10)',
+] as const;
 
 let registered = false;
 
@@ -47,7 +59,8 @@ function createFigures(chart: Chart, state: CmcLiquidationOverlayState): Overlay
   }
   if (low > high) [low, high] = [high, low];
   if (!(high > low)) return [];
-  const maxWidth = Math.min(190, Math.max(54, size.width * 0.27));
+  // Allow the profile to reach into the candle pane; translucent fills keep candles readable.
+  const maxWidth = Math.min(360, Math.max(90, size.width * 0.45));
   const right = size.width - 3;
   const visible = [...state.map.longBuckets, ...state.map.shortBuckets]
     .filter((bucket) => bucket.amount > 0 && bucket.price >= low && bucket.price <= high)
@@ -56,16 +69,26 @@ function createFigures(chart: Chart, state: CmcLiquidationOverlayState): Overlay
   const maxAmount = Math.max(...visible.map((bucket) => bucket.amount));
   if (!(maxAmount > 0)) return [];
   const figures: OverlayFigure[] = [];
+  // When zoomed out many levels collapse into a few pixels. A slightly wider
+  // minimum tick keeps those small bands visible without switching back to log.
+  const minWidth = visible.length > 350 ? 4 : visible.length > 80 ? 3 : 2;
   for (const bucket of visible) {
     const y = priceY(chart, bucket.price);
     if (y === null || y < -1 || y > size.height + 1) continue;
-    // Square-root width (not logarithmic) keeps meaningful differences between
-    // clusters while still giving small liquidation levels a visible width.
-    const width = Math.max(2, Math.sqrt(bucket.amount / maxAmount) * maxWidth);
+    const width = Math.max(minWidth, Math.sqrt(bucket.amount / maxAmount) * maxWidth);
+    const band = bandIndex(bucket.leverage);
+    // Soft underlay + translucent core creates a blurred edge and lets candles
+    // remain visible where the profile intrudes into the chart.
     figures.push({
       type: 'rect',
-      attrs: { x: right - width, y: y - 0.75, width, height: 1.5 },
-      styles: { style: 'fill', color: BAND_COLORS[bandIndex(bucket.leverage)] },
+      attrs: { x: right - Math.min(maxWidth, width + 7), y: y - 2.5, width: Math.min(maxWidth, width + 7), height: 5 },
+      styles: { style: 'fill', color: BAND_GLOWS[band] },
+      ignoreEvent: true,
+    });
+    figures.push({
+      type: 'rect',
+      attrs: { x: right - width, y: y - 1, width, height: 2 },
+      styles: { style: 'fill', color: BAND_FILLS[band] },
       ignoreEvent: true,
     });
   }
