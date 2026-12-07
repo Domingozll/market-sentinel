@@ -59,9 +59,9 @@ function createFigures(chart: Chart, state: CmcLiquidationOverlayState): Overlay
   for (const bucket of visible) {
     const y = priceY(chart, bucket.price);
     if (y === null || y < -1 || y > size.height + 1) continue;
-    // Log width keeps sub-$1k levels visible beside multi-million clusters;
-    // every level gets a minimum 2px mark instead of disappearing.
-    const width = Math.max(2, (Math.log1p(bucket.amount) / Math.log1p(maxAmount)) * maxWidth);
+    // Square-root width (not logarithmic) keeps meaningful differences between
+    // clusters while still giving small liquidation levels a visible width.
+    const width = Math.max(2, Math.sqrt(bucket.amount / maxAmount) * maxWidth);
     figures.push({
       type: 'rect',
       attrs: { x: right - width, y: y - 0.75, width, height: 1.5 },
