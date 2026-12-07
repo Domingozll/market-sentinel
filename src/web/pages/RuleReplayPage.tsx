@@ -18,6 +18,7 @@ import {
   type TrialTrigger,
 } from '../../shared/types';
 import { api } from '../api';
+import { SearchSelect } from '../components/SearchSelect';
 import { useToast } from '../context';
 import {
   formatDateTime,
@@ -612,16 +613,17 @@ export function RuleReplayPage() {
           <div className="replay-control-grid">
             <div className="form-field">
               <label htmlFor="replay-symbol">回放品种</label>
-              <select
-                id="replay-symbol"
-                className="select"
-                data-testid="replay-symbol"
+              <SearchSelect
+                className="search-select-block"
                 value={symbol}
-                onChange={(event) => changeSymbol(event.target.value)}
-              >
-                {rule.symbols.map((item) => <option key={item} value={item}>{item}</option>)}
-                {symbol && !rule.symbols.includes(symbol) ? <option value={symbol}>{symbol}（已保存记录）</option> : null}
-              </select>
+                options={[
+                  ...rule.symbols.map((item) => ({ value: item, label: item })),
+                  ...(symbol && !rule.symbols.includes(symbol) ? [{ value: symbol, label: `${symbol}（已保存记录）` }] : []),
+                ]}
+                onChange={changeSymbol}
+                ariaLabel="回放品种"
+                testId="replay-symbol"
+              />
             </div>
             <div className="form-field replay-window-field">
               <span className="form-label">回放时段</span>

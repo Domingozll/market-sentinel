@@ -15,6 +15,7 @@ import {
 import type { Candle, EventView, RuleView } from '../../shared/types';
 import { api } from '../api';
 import { useAppData, useToast } from '../context';
+import { SearchSelect } from '../components/SearchSelect';
 import {
   aggregateTone,
   deliveryTone,
@@ -336,9 +337,14 @@ export function DashboardPage() {
           </div>
           <div className="chart-toolbar">
             {availableSymbols.length > 1 ? (
-              <select className="selectish" style={{ height: 28 }} value={activeSymbol} onChange={(event) => setChartSymbol(event.target.value)}>
-                {availableSymbols.map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}
-              </select>
+              <SearchSelect
+                className="compact"
+                value={activeSymbol}
+                options={availableSymbols.map((symbol) => ({ value: symbol, label: symbol }))}
+                onChange={setChartSymbol}
+                ariaLabel="选择行情品种"
+                testId="dashboard-symbol-select"
+              />
             ) : null}
             <div className="seg">
               {timeframes.map((tf) => (

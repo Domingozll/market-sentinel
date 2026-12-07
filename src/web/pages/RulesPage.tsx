@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Copy, History, PenLine, Plus, Search, Trash2 } from 'lucide-react';
 import type { RuleView } from '../../shared/types';
 import { api } from '../api';
+import { SearchSelect } from '../components/SearchSelect';
 import { useAppData, useLiveVersion, useToast } from '../context';
 import { aggregateTone, formatDateTime, TRIGGER_MODE_TEXT } from '../lib/format';
 import {
@@ -131,15 +132,14 @@ export function RulesPage() {
           </div>
         </div>
         <div className="toolbar-right">
-          <select
-            className="selectish"
-            aria-label="按品种筛选"
+          <SearchSelect
+            className="compact"
             value={symbolFilter}
-            onChange={(event) => setSymbolFilter(event.target.value)}
-          >
-            <option value="">全部品种</option>
-            {symbols.map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}
-          </select>
+            options={[{ value: '', label: '全部品种' }, ...symbols.map((symbol) => ({ value: symbol, label: symbol }))]}
+            onChange={setSymbolFilter}
+            ariaLabel="按品种筛选"
+            testId="rules-symbol-filter"
+          />
         </div>
       </div>
 

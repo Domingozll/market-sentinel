@@ -3,6 +3,7 @@ import { Loader2, PlayCircle, TriangleAlert } from 'lucide-react';
 import type { Candle, RuleDraft, TrialResult } from '../../shared/types';
 import { ErrorBanner, LoadingBlock, Modal } from './ui';
 import { MarketChart } from './MarketChart';
+import { SearchSelect } from './SearchSelect';
 import { formatDateTime, formatPrice } from '../lib/format';
 
 export function TrialModal({
@@ -71,9 +72,14 @@ export function TrialModal({
       <div className="form-grid" style={{ marginBottom: 12 }}>
         <div className="form-field span-6">
           <label className="form-label">试跑品种</label>
-          <select className="select" value={symbol} onChange={(event) => onSymbolChange(event.target.value)}>
-            {draft.symbols.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
+          <SearchSelect
+            className="search-select-block"
+            value={symbol}
+            options={draft.symbols.map((item) => ({ value: item, label: item }))}
+            onChange={onSymbolChange}
+            ariaLabel="试跑品种"
+            testId="trial-symbol-select"
+          />
         </div>
         <div className="form-field span-6">
           <span className="form-label">回看窗口</span>

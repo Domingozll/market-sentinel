@@ -19,6 +19,7 @@ import { useToast } from '../context';
 import { LiquidationHeatmapChart, OiHistoryChart } from '../components/HyperTrackerCharts';
 import { CmcLiquidationModule } from '../components/CmcLiquidationModule';
 import { ErrorBanner, PageHeader, StatusPill } from '../components/ui';
+import { SearchSelect } from '../components/SearchSelect';
 import { formatCompact, formatDateTime, formatPrice } from '../lib/format';
 
 function stateLabel(snapshot: HyperTrackerSnapshot | null): string {
@@ -117,12 +118,14 @@ export function LiquidationsPage() {
         title="清算地图"
         subtitle="CMC Exact 清算地图为主图，下方保留 HyperTracker 估算热力图与 OI/成交量；每个图表独立刷新并使用本地缓存。"
         actions={
-          <label className="ht-coin-select">
-            <Database size={13} />
-            <select value={coin} onChange={(event) => setCoin(event.target.value)} aria-label="选择 HyperTracker 品种">
-              {(status?.coins ?? ['ETH', 'SOL', 'BTC']).map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </label>
+          <SearchSelect
+            className="ht-coin-select"
+            value={coin}
+            options={(status?.coins ?? ['ETH', 'SOL', 'BTC']).map((item) => ({ value: item, label: item }))}
+            onChange={setCoin}
+            ariaLabel="选择 HyperTracker 品种"
+            testId="liquidation-coin-select"
+          />
         }
       />
 
